@@ -9,6 +9,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}     # optional, see the last step
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -102,5 +104,17 @@ jobs:
           name: Clip Studio ${{ github.ref_name }}
           prerelease: false
           make_latest: true
+          body_path: RELEASE_NOTES.md
+          files: installer/ClipStudio-Setup.exe
+      # The code repo is private (Deba-dev/clip-studio-source); every app and the website download from the public
+      # Deba-dev/clip-studio, which holds only the installers. Needs the repository secret RELEASES_TOKEN (a token that can
+      # write releases to Deba-dev/clip-studio).
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') && env.RELEASES_TOKEN != '' && github.repository != 'Deba-dev/clip-studio'
+        with:
+          repository: Deba-dev/clip-studio
+          token: ${{ secrets.RELEASES_TOKEN }}
+          name: Clip Studio ${{ github.ref_name }}
+          prerelease: false
           body_path: RELEASE_NOTES.md
           files: installer/ClipStudio-Setup.exe
