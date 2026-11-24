@@ -16,6 +16,7 @@ import urllib.request
 import uuid
 import webbrowser
 
+from . import licensing
 from .version import VERSION
 
 API = os.environ.get("ZUNIMILABS_PAY") or "https://pay.zunimilabs.online"
@@ -46,6 +47,15 @@ class Account:
     def plan(self, now=None):
         c = self.cache()
         now = now or time.time()
+        token = c.get("token")
+        if token:
+            # Trust ONLY the server's signed token. Editing the cached plan, or pointing the app at a fake local server
+            # that replies plan:"premium", both fail here because neither can produce a valid Ed25519 signature. This is
+            # the single line that actually protects Premium. (See licensing.py.)
+            trusted, _reason = licensing.check(token, PRODUCT, now=now, grace=GRACE)
+            return trusted
+        # Rollout fallback: before LICENSE_SIGNING_KEY is set the server sends no token, so keep the old behaviour and
+        # lock nobody out. Safe to remove once the signing key is deployed.
         fresh = now - c.get("checked", 0) <= GRACE
         if self.signed_in() and fresh and c.get("plan") == "premium" and c.get("until", 0) > now:
             return "premium"
@@ -56,11 +66,10 @@ class Account:
         return bool(self.cache().get("billing") or self.settings.get("billing_live"))
 
     def device_id(self):
-        did = self.settings.get("device_id")
-        if not did:
-            did = uuid.uuid4().hex
-            self.settings.set("device_id", did)
-        return did
+        # Bound to this PC's hardware (licensing.machine_id). A copied install computes a different id, so its licence
+        # token stops matching and the server's per-PC limit applies when it signs in again. Older installs saved a
+        # random id; the hardware id now replaces it, so a token is tied to the machine, not to a copyable settings file.
+        return licensing.machine_id()
 
     # ---- server calls (blocking: run them off the UI thread)
     def call(self, method, path, body=None, auth=True):
