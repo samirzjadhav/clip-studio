@@ -94,10 +94,14 @@ jobs:
           $null = $app.Handle
           if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "The updated app did not finish starting" }
           if ($app.ExitCode -ne 0) { throw "The updated app failed to start ($($app.ExitCode))" }
+      # A spare copy of the installer for the run page. It never stops a release: when the account's artifact storage is
+      # full the release below still goes out. Kept 3 days so copies don't pile up.
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: ClipStudio-Setup
           path: installer/ClipStudio-Setup.exe
+          retention-days: 3
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
