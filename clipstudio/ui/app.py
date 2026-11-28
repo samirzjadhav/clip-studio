@@ -3,6 +3,7 @@ import ctypes
 import ctypes.wintypes
 import os
 import sys
+import time
 
 from PySide6.QtCore import QAbstractNativeEventFilter, QEasingCurve, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtCore import QUrl
@@ -10,7 +11,7 @@ from PySide6.QtGui import QAction, QBrush, QDesktopServices, QFont, QLinearGradi
 from PySide6.QtWidgets import (QApplication, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
                                QMenu, QMessageBox, QScrollArea, QVBoxLayout, QWidget)
 
-from .. import chat, cleanup, fetch
+from .. import chat, cleanup, fetch, sharp
 from ..db import Library
 from ..obs import ObsClient, RecordingTracker
 from ..paths import session_thumb, tool
@@ -25,6 +26,7 @@ from .fx import to_trash as fx_trash
 from .jobs import Jobs
 from .premium import AccountHub, UpgradeDialog
 from .recent import RecentDialog
+from .longpage import LongPage
 from .review import ReviewPage
 from .settings_page import FolderRow, SettingsPage
 from .window_modes import WindowModes
@@ -128,10 +130,7 @@ class Nav(QWidget):
             for y in range(10, self.height(), 22):
                 p.drawRoundedRect(QRectF(self.width() - 12, y, 6, 11), 2, 2)
         mark = QRectF(18, 22, 34, 34)
-        g = QLinearGradient(mark.topLeft(), mark.bottomRight())
-        g.setColorAt(0, T.A1)
-        g.setColorAt(1, T.A2)
-        p.setBrush(QBrush(g))
+        p.setBrush(T.accent_brush(mark))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(mark, 10, 10)
         draw_icon(p, "play", mark.adjusted(9, 9, -9, -9), T.ON, 1.5, fill=True)
@@ -144,13 +143,20 @@ class Nav(QWidget):
 
         y = self.TOP + self.marker * self.ROW
         pill = QRectF(10, y + 3, self.width() - 20, self.ROW - 6)
-        glow(p, pill, 10, T.A2, .8, 6)
-        g = QLinearGradient(pill.topLeft(), pill.topRight())
-        g.setColorAt(0, alpha(T.A1, 200))
-        g.setColorAt(1, alpha(T.A2, 110))
-        p.setBrush(QBrush(g))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(pill, 10, 10)
+        if T.flat():            # the page you are on: a raised row with an accent edge
+            p.setBrush(T.SURF_HI)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(pill, T.r(8), T.r(8))
+            p.setBrush(T.A1)
+            p.drawRoundedRect(QRectF(pill.x(), pill.y() + 10, 3, pill.height() - 20), 1.5, 1.5)
+        else:
+            glow(p, pill, 10, T.A2, .8, 6)
+            g = QLinearGradient(pill.topLeft(), pill.topRight())
+            g.setColorAt(0, alpha(T.A1, 200))
+            g.setColorAt(1, alpha(T.A2, 110))
+            p.setBrush(QBrush(g))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(pill, 10, 10)
         for i, (label, icon) in enumerate(self.ITEMS):
             top = self.TOP + i * self.ROW
             on = i == self.index
@@ -204,15 +210,23 @@ class ActionTile(QWidget):
         r = QRectF(self.rect()).adjusted(7, 7, -7, -7).translated(0, -2 * self.hover)
         if self.hover > .01:
             glow(p, r, 14, T.A2, self.hover * 1.4, 7)
-        panel(p, r, 14, mix(T.PANEL, T.PANEL_HI, self.hover), mix(T.LINE, alpha(T.A2, 220), self.hover))
+        flat = T.flat()
+        edge = mix(T.LINE, alpha(T.TEXT, 46), self.hover) if flat else mix(T.LINE, alpha(T.A2, 220), self.hover)
+        panel(p, r, 12 if flat else 14, mix(T.PANEL, T.PANEL_HI, self.hover), edge)
         box = QRectF(r.x() + 14, r.center().y() - 22, 44, 44)
-        g = QLinearGradient(box.topLeft(), box.bottomRight())
-        g.setColorAt(0, T.A1)
-        g.setColorAt(1, T.A2)
-        p.setBrush(QBrush(g))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(box, 12, 12)
-        draw_icon(p, self.icon, box.adjusted(11, 11, -11, -11), T.ON, 2)
+        if flat:                # a tinted well with the icon in the accent, not a block of colour
+            p.setBrush(alpha(T.A1, 30 + 16 * self.hover))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(box, T.r(10), T.r(10))
+            draw_icon(p, self.icon, box.adjusted(12, 12, -12, -12), T.A2, 2)
+        else:
+            g = QLinearGradient(box.topLeft(), box.bottomRight())
+            g.setColorAt(0, T.A1)
+            g.setColorAt(1, T.A2)
+            p.setBrush(QBrush(g))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawRoundedRect(box, 12, 12)
+            draw_icon(p, self.icon, box.adjusted(11, 11, -11, -11), T.ON, 2)
         p.setPen(T.TEXT)
         p.setFont(font(15, QFont.Weight.DemiBold))
         p.drawText(QRectF(box.right() + 14, r.y() + 12, r.width() - 86, 24), Qt.AlignmentFlag.AlignVCenter, self.title)
@@ -703,6 +717,7 @@ class MainWindow(QMainWindow):
         self.closing = False
         self.jobs.progress.connect(self.on_progress)
         self.jobs.finished.connect(self.on_job_done)
+        self.jobs.side_progress.connect(self.on_side_progress)
         self.jobs.idle.connect(lambda: self.streams.pipeline.complete or self.streams.pipeline.close_panel())
         self.jobs.idle.connect(self.install_when_free)
         MOTION.changed.connect(self.install_when_free)
@@ -748,11 +763,21 @@ class MainWindow(QMainWindow):
         self.review.gate = self.gate
         self.review.upgrade.connect(self.upgrade)
         self.review.compile.connect(self.compile_clips)
+        self.review.longform.connect(self.open_long)
         self.review.find_kills.connect(lambda sid: self.jobs.add("kills", sid))
+        self.review.recaption.connect(lambda sid: self.jobs.add("captions", sid))
+        self.review.upload.connect(self.start_upload)
         self.review.clip_removed.connect(lambda cid: self.jobs.forget(None, {cid}))
         self.review.say.connect(self.toast)
+        self.long_page = LongPage(self.library, self.settings)
+        self.long_page.back.connect(self.open_review)
+        self.long_page.plan.connect(self.plan_long)
+        self.long_page.make.connect(self.make_long)
+        self.long_page.read_words.connect(lambda sid: self.jobs.add("words", sid))
+        self.long_page.score_golden.connect(lambda sid: self.jobs.add("golden", sid))
+        self.long_page.say.connect(self.toast)
         self.settings_page = SettingsPage(self)
-        for page in (self.streams, self.settings_page, self.review):
+        for page in (self.streams, self.settings_page, self.review, self.long_page):
             self.stack.addWidget(page)
         rows = QHBoxLayout(root)
         rows.setContentsMargins(0, 0, 0, 0)
@@ -765,6 +790,11 @@ class MainWindow(QMainWindow):
         freed = self.clean_up() if use_obs else 0
         if use_obs:
             self.hub.refresh_quietly()
+        try:
+            from ..hinglish import respell_library
+            respell_library(self.library, self.settings)    # clips saved before captions were typed-Hinglish
+        except Exception:
+            pass                # spelling must never stop the app from opening
         self.recover_interrupted()
         if use_obs:
             self.connect_obs()
@@ -814,11 +844,14 @@ class MainWindow(QMainWindow):
                 self.library.update_session(s["id"], status="stopped", error=STOPPED_ON_CLOSE)
             elif s["status"] == "ready" and self.library.uncaptioned(s["id"]):
                 self.jobs.add("captions", s["id"])      # background captions carry on where they stopped
+            if sharp.pending(s["id"]):
+                self.jobs.add_side("sharp", s["id"])    # a 1440p copy carries on downloading where it stopped
 
     def goto(self, index):
         if index != 1 and self.stack.currentWidget() is self.settings_page and self.settings_page.dirty():
             self.toast("Your settings are not saved yet. They wait in Settings until you save or discard them.",
                        "info")
+        self.long_page.leave()
         self.stack.go((self.streams, self.settings_page)[index])
         self.nav.set_index(index)
         self.centralWidget().calm = False
@@ -826,6 +859,7 @@ class MainWindow(QMainWindow):
             self.streams.refresh()
 
     def open_review(self, sid):
+        self.long_page.leave()
         self.nav.set_index(0)
         self.centralWidget().calm = True    # the video is the star here, so the background holds still
         self.stack.go(self.review)
@@ -949,6 +983,38 @@ class MainWindow(QMainWindow):
             json.dump({"clips": clip_ids, "title": title}, f)
         self.jobs.add("compile", sid)
 
+    def open_long(self, sid):
+        """The long video section: the plan for this stream's long video, to check and change before it is made."""
+        self.review.player.pause()
+        self.nav.set_index(0)
+        self.centralWidget().calm = True
+        self.stack.go(self.long_page)
+        self.long_page.open(sid)
+        self.read_stream(sid)
+
+    def read_stream(self, sid):
+        """The event track (editor/signals.py) for the long video section, built once in the background."""
+        from ..editor import signals
+        session = self.library.session(sid)
+        if session and session["source"] and os.path.exists(session["source"]) and (
+                signals.load(sid, session["duration"]) is None or
+                not signals.has_analyzer(sid, "watch", signals.Watch.version)):
+            self.jobs.add("events", sid)
+
+    def plan_long(self, sid, minutes, style="genre", planner="context"):
+        import json
+        from ..worker import longform_request
+        with open(longform_request(sid), "w", encoding="utf-8") as f:
+            json.dump({"minutes": minutes, "style": style, "planner": planner}, f)
+        self.jobs.add("longplan", sid)
+
+    def make_long(self, sid):
+        import json
+        from ..worker import longform_request
+        with open(longform_request(sid), "w", encoding="utf-8") as f:
+            json.dump({"from_plan": True}, f)
+        self.jobs.add("longform", sid)
+
     def export_clip(self, cid):
         """Every export goes through the plan first, so the free plan's caps hold in one place."""
         clip = self.library.clip(cid)
@@ -961,6 +1027,17 @@ class MainWindow(QMainWindow):
         if self.jobs.paused and self.jobs.current and self.jobs.current[0] != "captions":
             self.toast("The export starts after the paused job. Press Resume on the Streams page.", "info")
         self.jobs.add("export", cid)
+
+    def youtube_ready(self):
+        s = self.settings
+        return bool(s.get("youtube_token") and s.get("youtube_client_id") and s.get("youtube_client_secret"))
+
+    def start_upload(self, cid):
+        if not self.youtube_ready():
+            self.toast("Sign in to YouTube first: Settings > YouTube.", "info")
+            return
+        self.review.upload_progress(cid, 0.0)
+        self.jobs.add("upload", cid)
 
     def analyze(self, sid):
         session = self.library.session(sid)
@@ -978,6 +1055,12 @@ class MainWindow(QMainWindow):
 
     def on_progress(self, stage, value, note):
         job, target = self.jobs.current or ("", 0)
+        if job in ("longplan", "longform", "events", "words", "golden"):
+            self.long_page.progress(job, target, stage, value, note)
+            return
+        if job == "upload":
+            self.review.upload_progress(target, value)
+            return
         if job == "export":
             self.review.export_progress(target, value)
             phase = note[:12]            # one message per phase, not one per percent
@@ -1017,7 +1100,39 @@ class MainWindow(QMainWindow):
         elif paused:
             self.toast("Paused. Your PC is free until you press Resume.", "info")
 
+    def on_side_progress(self, job, target, value, note):
+        """The 1440p copy downloading beside the analysis (sharp.py): its progress on the stream's card."""
+        if job != "sharp":
+            return
+        if target not in getattr(self, "sharp_told", set()):
+            self.sharp_told = getattr(self, "sharp_told", set()) | {target}
+            self.toast("Analysis runs on a quick 360p copy. The 1440p copy keeps downloading, and every export is "
+                       "made from it.", "info")
+        card = self.streams.cards.get(target)
+        if card:
+            card.set_sharp("1440p ready" if value >= 1 else "1440p %d%%" % int(value * 100))
+
+    def sharp_done(self, target, result):
+        card = self.streams.cards.get(target)
+        if card:
+            card.set_sharp("")
+        if result.get("busy") or result.get("cancelled"):
+            return
+        session = self.library.session(target)
+        if session is None:
+            return
+        if "error" in result:
+            self.toast("The 1440p copy could not be downloaded: %s It is tried again when you export." %
+                       result["error"].rstrip("."), "bad")
+            return
+        self.toast("The 1440p copy of %s is ready. Clips and the long video are cut from it." % session["name"][:40])
+        if self.review.sid == target and self.stack.currentWidget() is self.review:
+            self.review.open(target)        # the webcam box and the player now use the 1440p copy
+
     def on_job_done(self, job, target, result):
+        if job == "sharp":
+            self.sharp_done(target, result)
+            return
         if job == "export":
             self.review.export_progress(target, 0)
             self.review.export_finished(target, "path" in result)
@@ -1029,9 +1144,35 @@ class MainWindow(QMainWindow):
                 self.toast(result["error"], "bad")
             elif "path" in result:
                 self.toast("Clip saved: " + os.path.basename(result["path"]))
+                if self.settings.get("youtube_auto") and self.youtube_ready():
+                    self.jobs.add("upload", target)         # straight on to YouTube, as Settings > YouTube asks
                 if MOTION.on and self.stack.currentWidget() is self.review:
                     root = self.centralWidget()
                     Confetti(root, self.review.burst_origin(root))
+        elif job == "longplan":
+            self.long_page.plan_done(target, result)
+            self.read_stream(target)
+        elif job == "golden":
+            self.long_page.golden_done(result)
+            if "error" in result:
+                self.toast("Scoring the planners: " + result["error"], "bad")
+        elif job == "events":
+            self.long_page.events_done(target, result)
+            if "error" in result:
+                self.toast("Reading the stream: " + result["error"], "bad")
+        elif job == "words":
+            self.long_page.words_done(target, result)
+            if "error" in result:
+                self.toast(result["error"], "bad")
+            elif "coverage" in result:
+                self.toast("Every word read: %d%% of the talking now has words." % round(result["coverage"] * 100))
+        elif job == "longform":
+            self.long_page.made_done(target, result)
+            if "path" in result:
+                self.toast("Long video saved (%s min, %s zooms): %s. Its chapters are in the .txt beside it." % (
+                    result.get("minutes", "?"), result.get("zooms", 0), os.path.basename(result["path"])))
+            elif "error" in result:
+                self.toast(result["error"], "bad")
         elif job == "compile":
             if "path" in result:
                 self.toast("Compilation saved: " + os.path.basename(result["path"]))
@@ -1047,6 +1188,18 @@ class MainWindow(QMainWindow):
                 if self.library.uncaptioned(target):
                     self.jobs.add("captions", target)
             self.streams.refresh()
+        elif job == "upload":
+            self.review.upload_finished(target)
+            if "error" in result:
+                self.toast("YouTube: " + result["error"], "bad")
+            elif result.get("already"):
+                self.toast("This clip is already on YouTube", "info")
+            else:
+                clip = self.library.clip(target)
+                name = ((clip or {}).get("upload") or {}).get("title", "")[:50]
+                when = result.get("publish_at")
+                self.toast(("Scheduled on YouTube for %s: " % time.strftime("%a %H:%M", time.localtime(when))
+                            if when else "Uploaded to YouTube: ") + name)
         elif job == "captions":
             if "error" in result:           # quiet: the clips are fine, they just wait for the next try
                 print("captions:", result["error"])
@@ -1097,6 +1250,7 @@ class MainWindow(QMainWindow):
         self.closing = True                # an analysis running now is cancelled, and never resumed on next launch
         self.review.save_words()
         self.review.player.stop()
+        self.long_page.player.stop()
         self.logger.stop()
         self.jobs.stop()
         if self.obs:
@@ -1110,10 +1264,40 @@ def check_tools():
     return os.path.isfile(tool("ffmpeg")) or which(tool("ffmpeg")) is not None
 
 
+def app_icon():
+    """The app's logo, for the window, the taskbar and the tray. Without one the tray icon is blank and invisible, so
+    a window closed to the tray could not be found again. The logo file, else the same logo drawn here."""
+    from PySide6.QtGui import QColor, QIcon, QPixmap, QPolygonF
+    from ..paths import app_dir
+    for name in ("icon.ico", "icon.png"):
+        path = os.path.join(app_dir(), "assets", name)
+        if os.path.isfile(path):
+            icon = QIcon(path)
+            if not icon.isNull():
+                return icon
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 256):
+        pix = QPixmap(size, size)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#f7931e"))
+        p.drawRoundedRect(QRectF(0, 0, size, size), size * .22, size * .22)
+        p.setBrush(QColor("white"))
+        p.drawPolygon(QPolygonF([QPointF(size * .38, size * .27), QPointF(size * .38, size * .73),
+                                 QPointF(size * .76, size * .5)]))
+        p.end()
+        icon.addPixmap(pix)
+    return icon
+
+
 def run(args):
     app = QApplication(sys.argv)
     app.setApplicationName(PRODUCT_NAME)
+    app.setWindowIcon(app_icon())
     from ..settings import Settings
+    T.set_appearance(Settings().get("appearance"))
     app.setStyleSheet(T.use(Settings().get("look")))
     if not check_tools():
         QMessageBox.critical(None, PRODUCT_NAME, "FFmpeg is missing, so recordings cannot be read.")

@@ -1,0 +1,42 @@
+{
+ "category": "sports",
+ "name": "Sports",
+ "evidence": "Longest pause kept and zooms a minute from longform.GENRE_STYLE['sports'] (the measured pace of the first ten reference videos). Zooms a minute are a starting value: the v2 counts they came from were upper bounds, and the v3 zoom detector failed its check by eye (docs/research/v3-results.md). Lead-up and reaction windows and the lists of highlights, protected and compressed moments are starting rules, not measurements; stage 4 tunes them against golden plans from the user's own streams.",
+ "max_pause_s": 2.0,
+ "lead_up_s": 10,
+ "reaction_s": 6,
+ "highlights": [
+  "goal",
+  "save",
+  "win",
+  "big play"
+ ],
+ "protect": [
+  "the build-up to a goal"
+ ],
+ "compress": [
+  "menus",
+  "replays",
+  "half-time"
+ ],
+ "montage": [],
+ "effects": {
+  "zoom": {
+   "per_minute": 0.3,
+   "min_gap_s": 15
+  }
+ },
+ "objective_phrases": [
+  "aaj hum",
+  "aaj",
+  "is video mein",
+  "today we",
+  "today i",
+  "goal hai",
+  "let's try",
+  "chalo"
+ ],
+ "quiet_play": "cut",
+ "suspense": false,
+ "whole_dialogue": false
+}

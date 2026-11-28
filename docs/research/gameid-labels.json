@@ -1,0 +1,27 @@
+{
+ "note": "Frames sampled by scripts/research/eval_gameid_clip.py (26 per game, evenly spread from 10% to 90% of each video), each checked by eye on the contact sheet. Listed frames were rejected as not gameplay; the first 20 kept frames per game are scored. Judged 2026-11-23.",
+ "rejected": {
+  "Phantom Blade Zero": [1, 14, 15, 24],
+  "GTA VI": [5, 20],
+  "GTA V": [5],
+  "Minecraft": [5, 6, 15, 18, 19],
+  "BGMI": [11],
+  "Delta Force": [3, 6, 9, 10, 11, 13, 14, 19, 20, 21, 22, 23, 24],
+  "Granny": [1, 24],
+  "Arma 3": [5, 7],
+  "Roblox": [13, 14, 15, 17, 19, 21, 22],
+  "Free Fire": []
+ },
+ "why": {
+  "Phantom Blade Zero": "1 character art screen, 14 lore text panel, 15 and 24 map screens",
+  "GTA VI": "5 map, 20 car customisation menu",
+  "GTA V": "5 full-screen text card",
+  "Minecraft": "5 full-screen webcam, 6 black, 15 and 18 menus, 19 black title card",
+  "BGMI": "11 a cosmetic animation, not play",
+  "Delta Force": "3, 10, 19, 20 webcam filling the frame; 6, 9, 11, 13, 21, 23, 24 menus and loadouts; 14, 22 maps",
+  "Granny": "1 and 24 black",
+  "Arma 3": "5 nearly black, 7 an inserted text card",
+  "Roblox": "13, 14, 15, 17, 19, 21, 22 webcam or filmed footage filling the frame",
+  "Free Fire": ""
+ }
+}

@@ -6,7 +6,7 @@ they have no way to pay for. Usage is counted on this PC only.
 import time
 
 from .account import Account
-from .captions import PREMIUM_PRESETS, PRESETS, style_of
+from .captions import FREE_PRESETS, PREMIUM_PRESETS, PRESETS, style_of
 
 DAY = 86400
 WEEK = 7 * DAY
@@ -138,7 +138,7 @@ class Gate:
         if clip.get("words"):
             if style["preset"] in PREMIUM_PRESETS:
                 used.append("extra_styles")
-            elif style["preset"] != "classic" and style["preset"] in PRESETS:
+            elif style["preset"] not in FREE_PRESETS and style["preset"] in PRESETS:
                 used.append("styles")
             if any(style[k] != base[k] for k in ADVANCED):
                 used.append("caption_advanced")

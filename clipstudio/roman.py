@@ -25,7 +25,10 @@ FIXED = {"है": "hai", "हैं": "hain", "मैं": "main", "में":
          "क्या": "kya", "भाई": "bhai", "क्यों": "kyun", "यार": "yaar", "और": "aur", "तो": "toh", "हूँ": "hoon",
          "हूं": "hoon", "कर": "kar", "पर": "par", "अब": "ab", "सब": "sab", "गया": "gaya", "रहा": "raha", "भई": "bhai", "भाइ": "bhai", "मत": "mat", "अभी": "abhi",
          "कुछ": "kuch", "बहुत": "bahut", "मुझे": "mujhe", "तुम": "tum", "हम": "hum", "वो": "woh", "ये": "yeh",
-         "पता": "pata", "चल": "chal", "बस": "bas", "सही": "sahi", "मार": "maar", "देख": "dekh"}
+         "पता": "pata", "चल": "chal", "बस": "bas", "सही": "sahi", "मार": "maar", "देख": "dekh",
+         # how people type these in Hinglish; large-v3 also writes "bhai" as बाई on stream audio
+         "यह": "yeh", "वह": "woh", "बाई": "bhai", "गई": "gayi", "हुई": "hui", "ठीक": "theek", "साथ": "saath",
+         "अरे": "arre", "ऐसा": "aisa", "वैसे": "waise", "चलो": "chalo", "करो": "karo", "देखो": "dekho"}
 
 
 def _units(word):

@@ -1,0 +1,53 @@
+{
+ "category": "open-world-crime",
+ "name": "Open-world crime",
+ "evidence": "Longest pause kept and zooms a minute from longform.GENRE_STYLE['story'] (the measured pace of the first ten reference videos). Zooms a minute are a starting value: the v2 counts they came from were upper bounds, and the v3 zoom detector failed its check by eye (docs/research/v3-results.md). Lead-up and reaction windows and the lists of highlights, protected and compressed moments are starting rules, not measurements; stage 4 tunes them against golden plans from the user's own streams.",
+ "max_pause_s": 1.5,
+ "lead_up_s": 10,
+ "reaction_s": 6,
+ "highlights": [
+  "funny incident",
+  "crash",
+  "police chase",
+  "mission moment",
+  "death",
+  "explosion"
+ ],
+ "protect": [
+  "mission dialogue",
+  "the set-up of a funny incident"
+ ],
+ "compress": [
+  "driving with nothing happening",
+  "menus",
+  "loading"
+ ],
+ "montage": [],
+ "effects": {
+  "zoom": {
+   "per_minute": 0.45,
+   "min_gap_s": 15
+  }
+ },
+ "objective_phrases": [
+  "aaj hum",
+  "aaj",
+  "is video mein",
+  "today we",
+  "today i",
+  "goal hai",
+  "let's try",
+  "chalo"
+ ],
+ "quiet_play": "compress",
+ "suspense": false,
+ "whole_dialogue": false,
+ "games": [
+  "gta",
+  "gta 5",
+  "gta v",
+  "gta 6",
+  "gta vi",
+  "grand theft auto"
+ ]
+}

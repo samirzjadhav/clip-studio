@@ -1,7 +1,7 @@
 """Two views of time: the whole stream at a glance, and a close-up for trimming with handles that snap to words."""
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QFont, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .. import edit as clip_edit
@@ -12,7 +12,9 @@ from .fx import alpha, draw_icon, font, panel
 BAR = 3
 GAP = 2
 PIN = 16            # clip pins above the activity map
-PINS = {"kill": ("target", T.TAGS["kills"][2]), "clutch": ("star", T.TAGS["kills"][2]),
+ASSIST_COLOR = QColor("#38bdf8")
+PINS = {"kill": ("target", T.TAGS["kills"][2]), "assist": ("assist", ASSIST_COLOR),
+        "clutch": ("star", T.TAGS["kills"][2]),
         "death": ("skull", T.TAGS["deaths"][2]), "laugh": ("laugh", T.TAGS["funny"][2])}
 
 
@@ -200,7 +202,10 @@ class StreamMap(QWidget):
         y = a.bottom() + 5
         p.setPen(Qt.PenStyle.NoPen)
         for e in self.events:
-            kind = {"enemy_down": "kill", "you_down": "death", "clutch": "clutch"}.get(e["kind"])
+            if e["kind"] == "enemy_down" and not e.get("mine", True) and not e.get("assist"):
+                continue                # a teammate's kill
+            kind = {"enemy_down": "assist" if e.get("assist") and not e.get("mine", True) else "kill",
+                    "own_kill": "kill", "own_assist": "assist", "you_down": "death", "clutch": "clutch"}.get(e["kind"])
             if kind:
                 p.setBrush(alpha(PINS[kind][1], 210))
                 p.drawEllipse(QPointF(self.x_of(e["t"]), y + 3), 2.4, 2.4)

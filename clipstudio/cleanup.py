@@ -13,7 +13,7 @@ import time
 
 from . import upscale
 from .paths import data_dir, downloads_dir, exports_dir
-from .transcribe import LANGUAGE_MODEL, REPOS, adopt, cache_name, model_for, models_dir
+from .transcribe import LANGUAGE_MODEL, REPOS, adopt, cache_name, caption_setup, model_for, models_dir
 
 STALE = 6 * 3600                # a leftover this old belongs to no running export or download
 # yt-dlp's unfinished pieces: "Title [id].f299.mp4.part", "[id].mp4.ytdl", "[id].temp.mp4", "...part-Frag12"
@@ -69,7 +69,10 @@ def light(settings, now=None):
 
 
 def needed_models(settings):
-    chosen = settings.get("model")
+    chosen = caption_setup(settings)[0]
+    if chosen == "ai":              # the AI falls back to the best local model, which must stay
+        from .transcribe import local_fallback
+        chosen = local_fallback(settings)
     mode = "english" if settings.get("caption_mode") == "english" else "spoken"
     return {chosen, model_for(chosen, mode), LANGUAGE_MODEL}
 
@@ -100,7 +103,8 @@ def orphans(library):
     freed = 0
     patterns = ((os.path.join(data_dir(), "thumbs"), re.compile(r"^s(\d+)[_.]")),
                 (os.path.join(data_dir(), "signals"), re.compile(r"^s(\d+)\.")),
-                (data_dir(), re.compile(r"^session-(\d+)\.lock$")))
+                (data_dir(), re.compile(r"^session-(\d+)\.lock$")),
+                (data_dir(), re.compile(r"^longform-(?:plan-|speech-)?(\d+)\.json$")))
     for folder, pattern in patterns:
         if not os.path.isdir(folder):
             continue
@@ -207,6 +211,8 @@ def stream_files(library, sid):
                 in_use += concat_parts(row["source"])
     source = session["source"] or ""
     recordings = concat_parts(source) if source.endswith(".ffconcat") else [source]
+    if "reader" in session.keys() and session["reader"]:
+        recordings.append(session["reader"])        # the small copy fetched to read the screen
     recordings = [p for p in recordings if p and os.path.isfile(p) and not any(_same(p, u) for u in in_use)]
     exports = []
     for clip in library.clips(sid):
@@ -218,11 +224,54 @@ def stream_files(library, sid):
     thumbs = os.path.join(data_dir(), "thumbs")
     if os.path.isdir(thumbs):
         own += [os.path.join(thumbs, n) for n in os.listdir(thumbs) if re.match(r"^s%d[_.]" % sid, n)]
-    for path in (signals_file(sid), words_file(sid), os.path.join(data_dir(), "compile-%d.json" % sid),
-                 os.path.join(data_dir(), "session-%d.lock" % sid)):
+    for path in (signals_file(sid), words_file(sid), words_file(sid)[:-len(".json")] + ".studio.json",
+                 words_file(sid)[:-len(".json")] + ".ai.json",
+                 signals_file(sid)[:-len(".npz")] + ".webcam.json",
+                 os.path.join(data_dir(), "compile-%d.json" % sid),
+                 os.path.join(data_dir(), "longform-%d.json" % sid),
+                 os.path.join(data_dir(), "longform-plan-%d.json" % sid),
+                 os.path.join(data_dir(), "longform-speech-%d.json" % sid),
+                 os.path.join(data_dir(), "session-%d.lock" % sid),
+                 os.path.join(data_dir(), "sharp-%d.json" % sid),
+                 os.path.join(data_dir(), "sharp-%d.lock" % sid)):
         if os.path.isfile(path):
             own.append(path)
+    own += unfinished_sharp(sid)
+    editor = os.path.join(data_dir(), "editor", str(sid))
+    if os.path.isdir(editor):
+        own.append(editor)          # the long video's plan, history and event track
     return recordings, exports, own
+
+
+def leftovers(sid):
+    """Files a removed stream left under this stream number. Numbers are used again, so a new stream clears them
+    before anything reads them (Library.add_session): a long video once planned itself from a removed stream's
+    events."""
+    from .paths import signals_file, words_file
+    paths = [os.path.join(data_dir(), "editor", str(sid)), signals_file(sid), words_file(sid),
+             words_file(sid)[:-len(".json")] + ".studio.json", words_file(sid)[:-len(".json")] + ".ai.json",
+             signals_file(sid)[:-len(".npz")] + ".webcam.json"]
+    paths += [os.path.join(data_dir(), name % sid) for name in (
+        "compile-%d.json", "longform-%d.json", "longform-plan-%d.json", "longform-speech-%d.json", "sharp-%d.json")]
+    thumbs = os.path.join(data_dir(), "thumbs")
+    if os.path.isdir(thumbs):
+        paths += [os.path.join(thumbs, n) for n in os.listdir(thumbs) if re.match(r"^s%d[_.]" % sid, n)]
+    return [p for p in paths if os.path.exists(p)]
+
+
+def clear_leftovers(sid):
+    return discard(leftovers(sid))
+
+
+def unfinished_sharp(sid):
+    """The parts of a 1440p copy still downloading (sharp.py): useless once the stream goes."""
+    from . import sharp
+    data = sharp.pending(sid) or {}
+    folder, video_id = data.get("folder") or "", data.get("id") or ""
+    if not video_id or not os.path.isdir(folder):
+        return []
+    return [os.path.join(folder, n) for n in os.listdir(folder)
+            if "[%s]" % video_id in n and (n.endswith((".part", ".ytdl")) or ".part-Frag" in n or ".temp." in n)]
 
 
 def discard(paths, trash=None):

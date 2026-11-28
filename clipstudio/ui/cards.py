@@ -81,6 +81,7 @@ class StreamCard(Card):
         self.setFixedSize(self.WIDTH, self.HEIGHT)
         self.pixmap = QPixmap(thumb) if os.path.isfile(thumb) else QPixmap()
         self.shine = 0.0
+        self.sharp = ""             # the 1440p copy still downloading, e.g. "1440p 42%"
         self.row = None
         self.update_row(row)
         self.shimmer = QTimer(self, interval=33, timeout=self.step)
@@ -89,6 +90,11 @@ class StreamCard(Card):
     def update_row(self, row):
         self.row = dict(row)
         self.update()
+
+    def set_sharp(self, text):
+        if text != self.sharp:
+            self.sharp = text
+            self.update()
 
     def step(self):
         if self.row["status"] in WORKING and MOTION.on:
@@ -156,6 +162,8 @@ class StreamCard(Card):
         else:
             count = self.row["clip_count"]
             meta = "%s  ·  %d clip%s" % (clock(self.row["duration"] or 0), count, "" if count == 1 else "s")
+            if self.sharp:
+                meta += "  ·  " + self.sharp
         meta = p.fontMetrics().elidedText(meta, Qt.TextElideMode.ElideRight, int(r.width() - 26))
         p.drawText(QRectF(r.x() + 13, r.y() + 177, r.width() - 26, 22), Qt.AlignmentFlag.AlignVCenter, meta)
         if self.row["error"]:
@@ -246,7 +254,7 @@ class ClipCard(Card):
         p.setFont(font(11))
         p.setPen(T.MUTE)
         status = {"kept": "Kept", "skipped": "Skipped", "exported": "Exported"}.get(state, clock(c["start"]))
-        if c.get("captioned") == "0" and state == "new":
+        if c.get("captioned") in ("0", "again") and state == "new":
             status += "  ·  captions soon"
         icon = {"kept": "check", "skipped": "x", "exported": "export"}.get(state)
         y = r.bottom() - 26

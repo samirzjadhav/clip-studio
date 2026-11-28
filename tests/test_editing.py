@@ -8,7 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from clipstudio import captions, detect, edit, hud, render, sound, transcribe
+from clipstudio import captions, detect, edit, effects, hud, popups, render, sound, transcribe
 from clipstudio.db import Library
 from clipstudio.paths import tool
 from clipstudio.ui.audio import CEILING, limit, stretch
@@ -118,7 +118,7 @@ def test_real_export_of_a_quiet_clip_with_a_cut_reaches_phone_loudness(tmp_path)
 def test_captions_use_the_chosen_colour():
     assert captions.highlight("FF0000") == "{\\c&H000000FF&}"    # ASS writes alpha, then blue first
     words = [{"w": "a", "s": 0, "e": 1}]
-    assert "&H000000FF&" in captions.build_ass(words, 0, 2, color="FF0000")
+    assert "&H000000FF&" in captions.build_ass(words, 0, 2, captions.style_of({"caption_style": {"preset": "classic"}}), color="FF0000")
 
 
 # ---- split and undo in the library
@@ -211,6 +211,14 @@ def test_other_games_are_left_to_sound_and_speech():
     assert hud.read_game(times, slots, np.zeros((100, 70, 640), dtype=np.uint8)) is None
 
 
+def test_a_few_chance_rounds_in_another_games_picture_are_not_valorant():
+    states = (ROUND + [(0, 0)] * 300) * 3       # three round-like stretches in an hour of something else
+    times, slots = fake_keyframes(states)
+    assert hud.read_game(times, slots, strips_for(states)) is None
+    from clipstudio import games
+    assert games.guess("BOSS really Reads US | PHANTOM BLADE (Pt-4)") == "phantomblade"
+
+
 def test_skull_needs_to_hold_for_a_moment():
     frames = np.zeros((12, hud.SKULL, hud.BANNER_W, 3), dtype=np.uint8)
     frames[2, 75:105, 85:115] = 255              # one bright frame is noise
@@ -230,6 +238,19 @@ def test_a_skinned_kill_banner_counts_and_a_lopsided_scene_does_not():
     scene[:, :70] = 200                           # a wall on one side
     frames = np.stack([scene] * 4 + [emblem] * 5 + [scene] * 3)
     assert hud.skull_runs(frames) == [1.0]
+
+
+def test_the_assist_notice_is_read_apart_from_the_kill_banner():
+    rng = np.random.default_rng(2)
+    scene = (rng.random((hud.SKULL, hud.BANNER_W)) * 30 + 70).astype(np.uint8)
+    notice = scene.copy()
+    lit = np.kron(np.array([[c == "#" for c in row] for row in hud.ASSIST]), np.ones((2, 2))).astype(bool)
+    y, x = hud.ASSIST_AT[0] * 2 + 4, hud.ASSIST_AT[1] * 2 - 2          # a few pixels off its usual spot
+    notice[y:y + lit.shape[0], x:x + lit.shape[1]][lit] = 235
+    frames = np.stack([scene] * 4 + [notice] * 8 + [scene] * 4)
+    assert hud.assist_runs(frames) == [1.0]
+    assert hud.skull_runs(frames) == []                 # an assist is never read as a kill
+    assert hud.assist_runs(np.stack([scene] * 4 + [notice] * 2 + [scene] * 4)) == []     # a flicker is not one
 
 
 # ---- picking moments
@@ -333,17 +354,50 @@ def test_a_clutch_joins_the_kills_of_its_round():
     assert {e["kind"] for e in m[0]["events"]} == {"kill", "clutch"}
 
 
-def test_a_fight_while_alive_is_kept_and_a_spectated_one_only_when_you_reacted():
-    """A hidden kill banner must not lose a kill: every fight while you were alive is a clip, ranked low."""
+def test_a_teammates_kill_is_a_clip_only_when_you_reacted_and_never_counts_as_yours():
     burst = [{"t": 302.0, "from": 298.0, "at": 300.0, "kind": "enemy_down", "round": 1}]
-    alive = detect.game_moments({"events": burst}, lanes(), 2000, own=[], team=[burst])
-    assert len(alive) == 1 and alive[0]["title"] == "Fight" and alive[0]["score"] < detect.KILL_SCORE[1]
+    assert detect.game_moments({"events": burst}, lanes(), 2000, own=[], team=[burst]) == []    # alive, no banner
     died = [{"t": 290.0, "from": 286.0, "kind": "you_down", "round": 1}]
     game = {"events": died + burst}
     assert [m["title"] for m in detect.game_moments(game, lanes(), 2000, own=[], team=[burst])] == ["Death"]
     s = lanes()
     s["laugh"][303] = .6
-    assert "Fight" in [m["title"] for m in detect.game_moments(game, s, 2000, own=[], team=[burst])]
+    team = [m for m in detect.game_moments(game, s, 2000, own=[], team=[burst]) if m["title"] == "Teammate's kill"]
+    assert len(team) == 1 and "kills" not in team[0]["tags"]
+    assert {e["kind"] for e in team[0]["events"]} == {"team_kill"}     # no KILL label, pop-up or zoom
+    clip = dict(team[0], edit={})
+    assert effects.tally(clip) == [] and popups.events(clip) == []
+
+
+def test_kills_only_the_banner_saw_are_yours_except_while_spectating():
+    # Round 1 runs 100-200 and the streamer dies at 150; 400-500 is Team Deathmatch, where the top bar has no rounds.
+    game = {"events": [{"t": 120.0, "from": 116.0, "kind": "enemy_down", "round": 1},
+                       {"t": 150.0, "from": 144.0, "kind": "you_down", "round": 1}],
+            "spans": [(100.0, 200.0)]}
+    own = [(118.0, 1)]
+    found = [118.5, 147.0, 170.0, 410.0, 425.0]     # the credited kill again, one just before dying, spectating, TDM
+    extra = detect.banner_only(found, game, own)
+    assert extra == [(147.0, 1), (410.0, None), (425.0, None)]
+    clips = detect.game_moments(game, lanes(), 2000, own + extra, [])
+    kills = sorted(e["t"] for m in clips for e in m["events"] if e["kind"] == "kill")
+    assert kills == [118.0, 147.0, 410.0, 425.0]
+    assert "Double kill" in [m["title"] for m in clips]     # the round's two, and the Deathmatch fight's two
+
+
+def test_your_assist_gets_its_own_marker_label_and_popup_but_never_counts_as_a_kill():
+    burst = [{"t": 302.0, "from": 298.0, "at": 300.0, "kind": "enemy_down", "round": 1}]
+    game = {"events": burst}
+    clips = detect.game_moments(game, lanes(), 2000, own=[], team=[burst], assists=[(301.0, 1), (900.0, None)])
+    assert sorted(m["title"] for m in clips) == ["Assist", "Assist"]     # in a round, and one the top bar missed
+    clip = dict(next(m for m in clips if m["start"] < 301 < m["end"]), edit={})
+    assert [e["kind"] for e in clip["events"]] == ["assist"] and "kills" not in clip["tags"]
+    assert "You got the assist" in clip["reasons"]
+    assert [label for _, label in effects.tally(clip)] == ["ASSIST"]
+    assert [kind for _, kind in popups.events(clip)] == ["assist"]
+    both = dict(clip, events=[{"t": clip["start"] + 2, "kind": "kill"}] + clip["events"])
+    assert [label for _, label in effects.tally(both)] == ["KILL", "ASSIST"]         # an assist adds no kill
+    assert [kind for _, kind in popups.events(both)] == ["kill1", "assist"]
+    assert effects.zoom_windows(clip, "crop") == {}                                  # no punch-in on an assist
 
 
 def test_games_without_rounds_group_kills_into_fights():
@@ -470,3 +524,313 @@ def test_real_export_uses_the_chosen_size_and_rate(tmp_path):
     out = subprocess.run([tool("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries",
                           "stream=width,height,r_frame_rate", "-of", "csv=p=0", path], capture_output=True, text=True)
     assert out.stdout.strip() == "720,1280,24/1"
+
+
+def test_the_webcam_can_be_made_smaller_and_zoomed_in_and_the_game_slid_sideways():
+    from clipstudio import captions, render
+    cam = (1448, 0, 472, 360)
+    assert captions.cam_band(cam) == 824                         # automatic: the whole box at its own shape
+    assert captions.cam_band(cam, size=.25) == 480               # the streamer's size
+    assert captions.cam_band(cam, size=.9) == 1152               # held at 60% of the screen
+    assert captions.zoom_box(cam, 2.0) == (1566, 90, 236, 180)   # the middle half, same shape
+    assert captions.zoom_box(cam, 1.0) == cam
+    graph = render.layout_filter("stack", (1920, 1080), cam, pan=-1.0, cam_size=.25, cam_zoom=2.0)
+    assert "crop=236:180:1566:90" in graph and "crop=1080:480" in graph
+    assert "scale=2560:1440:flags=lanczos,crop=1080:1440:(iw-1080)*0.000:(ih-1440)*0.500" in graph   # fills, as before
+    assert render.seam("stack", cam, (1920, 1080), .25) == 480
+    assert captions.caption_y({"size": 80, "place": "middle"}, 480) == int(1920 - 480 - 48)
+
+
+
+def test_the_webcam_zooms_out_inside_the_picture_and_the_game_can_show_its_whole_width():
+    from clipstudio import captions, render
+    cam = (1448, 0, 472, 360)
+    assert captions.zoom_box(cam, .5, (1920, 1080)) == (976, 0, 944, 720)     # twice the box, kept inside the frame
+    assert captions.zoom_box((0, 0, 1600, 900), .5, (1920, 1080)) == (0, 0, 1920, 1080)   # never past the picture
+    assert captions.zoom_box(cam, .5) == cam                                  # no frame known: no zooming out
+    assert captions.game_scaled((1920, 1080), (1080, 1440)) == (2560, 1440)   # automatic: fills the space
+    assert captions.game_scaled((1920, 1080), (1080, 1440), 1.0) == (1080, 608)   # the whole width
+    graph = render.layout_filter("stack", (1920, 1080), cam, cam_size=.25, game_zoom=1.0)
+    assert "gblur" in graph and "scale=1080:608" in graph and "overlay=0:(H-h)*0.500[game]" in graph
+    assert abs(render.enlargement("stack", (1920, 1080), (1080, 1920), cam, .25, 1.0) - 1080 / 1920) < 1e-9
+
+
+def test_webcam_templates_put_it_under_the_game_or_floating_anywhere_over_it():
+    from clipstudio import captions, popups, render
+    cam, size = (1448, 0, 472, 360), (1920, 1080)
+    bottom = render.layout_filter("stack", size, cam, place="bottom")
+    assert "[game][cam]vstack" in bottom
+    seam = render.seam("stack", cam, size, 0.0, "bottom")
+    assert seam == -(1920 - 824)                                         # the webcam starts 824 px above the bottom
+    assert captions.caption_y({"size": 80, "place": "middle"}, seam) == int(1920 - 1096 - 48)   # on the line
+    assert popups.position(seam)[1] == 1096 - 260                       # pop-ups stay up in the game
+    assert captions.tally_y({"size": 80, "place": "bottom", "y": 300}, seam, False) == 720
+    box = captions.float_rect(cam, (1080, 1920), .5, .27, .16)
+    assert box == (24, 102, 540, 410)                                   # kept off the screen's edge
+    right = captions.float_rect(cam, (1080, 1920), .4, .9, .1)
+    assert right[0] + right[2] == 1080 - captions.EDGE                  # kept off the right edge
+    float_graph = render.layout_filter("float", size, cam, float_size=.4, cam_x=.9, cam_y=.1)
+    assert "overlay=%d:%d" % right[:2] in float_graph
+    assert "fade=t=out:st=0:d=0.001:color=white" in float_graph         # the white frame, from shipped filters
+    assert render.resolve("float", None) == "blur"                      # no webcam marked: the whole frame
+
+
+def test_dragging_the_floating_webcam_on_the_phone_moves_it(monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QImage, QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from clipstudio.ui.phone import Phone
+    app = QApplication.instance() or QApplication([])
+    phone = Phone()
+    phone.resize(400, 720)
+    phone.source_size = (1920, 1080)
+    phone.set_clip([], "float", (1448, 0, 472, 360))
+    phone.cam_image = QImage(100, 76, QImage.Format.Format_RGB32)
+    dropped = []
+    phone.cam_dragged.connect(lambda x, y: dropped.append((x, y)))
+    start = phone.float_on_screen().center()
+    s = phone.screen_rect()
+    end = QPointF(s.x() + s.width() * .6, s.y() + s.height() * .7)
+
+    def send(kind, pos):
+        button = Qt.MouseButton.LeftButton
+        return QMouseEvent(kind, pos, pos, button, button if kind != QMouseEvent.Type.MouseButtonRelease
+                           else Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+    phone.mousePressEvent(send(QMouseEvent.Type.MouseButtonPress, start))
+    phone.mouseMoveEvent(send(QMouseEvent.Type.MouseMove, end))
+    phone.mouseReleaseEvent(send(QMouseEvent.Type.MouseButtonRelease, end))
+    assert dropped and abs(dropped[0][0] - .6) < .02 and abs(dropped[0][1] - .7) < .02
+    taps = []
+    phone.tapped.connect(lambda: taps.append(1))
+    corner = QPointF(s.x() + 5, s.bottom() - 5)
+    phone.mousePressEvent(send(QMouseEvent.Type.MouseButtonPress, corner))
+    phone.mouseReleaseEvent(send(QMouseEvent.Type.MouseButtonRelease, corner))
+    assert taps == [1]                                                  # a click that does not drag still plays
+
+
+
+def test_the_webcam_picture_and_the_game_move_up_down_and_across():
+    from clipstudio import captions, render
+    cam, size = (1448, 0, 472, 360), (1920, 1080)
+    assert captions.zoom_box(cam, 2.0, size, 1.0, 1.0) == (1684, 180, 236, 180)    # zoomed in: the bottom right
+    assert captions.zoom_box(cam, 1.0, size, -1.0, 0.0) == (1212, 0, 472, 360)     # slid left, onto the game
+    assert captions.zoom_box(cam, 1.0, size, 1.0, 0.0) == (1448, 0, 472, 360)      # the frame ends at the right
+    graph = render.layout_filter("stack", size, cam, cam_size=.25, cam_py=1.0, game_py=-1.0)
+    assert "crop=1080:480:(iw-ow)*0.500:(ih-oh)*1.000[cam]" in graph               # the webcam's lower part
+    assert "crop=1080:1440:(iw-1080)*0.500:(ih-1440)*0.000[game]" in graph         # the game's top
+    whole = render.layout_filter("float", size, cam, game_zoom=1.0, game_py=1.0)
+    assert "overlay=0:(H-h)*1.000[game]" in whole                                  # the full-width game at the bottom
+
+
+def test_dragging_the_webcam_strip_or_the_game_on_the_phone_moves_their_pictures():
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QImage, QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from clipstudio.ui.phone import Phone
+    app = QApplication.instance() or QApplication([])
+    phone = Phone()
+    phone.resize(400, 720)
+    phone.source_size = (1920, 1080)
+    phone.set_clip([], "stack", (1448, 0, 472, 360))
+    phone.cam_image = QImage(100, 76, QImage.Format.Format_RGB32)
+    got = {}
+    phone.cam_panned.connect(lambda x, y: got.update(cam=(x, y)))
+    phone.game_panned.connect(lambda x, y: got.update(game=(x, y)))
+    parts = phone.parts()
+
+    def drag(start, by):
+        for kind, pos in ((QMouseEvent.Type.MouseButtonPress, start), (QMouseEvent.Type.MouseMove, start + by),
+                          (QMouseEvent.Type.MouseButtonRelease, start + by)):
+            buttons = Qt.MouseButton.NoButton if kind == QMouseEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+            event = QMouseEvent(kind, pos, pos, Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
+            {QMouseEvent.Type.MouseButtonPress: phone.mousePressEvent, QMouseEvent.Type.MouseMove: phone.mouseMoveEvent,
+             QMouseEvent.Type.MouseButtonRelease: phone.mouseReleaseEvent}[kind](event)
+    drag(parts["cam"].center(), QPointF(0, parts["cam"].height() / 4))         # pull the webcam picture down
+    assert got["cam"] == (0.0, -0.5)                                            # shows more of its top
+    drag(parts["game"].center(), QPointF(-parts["game"].width() / 4, 0))        # push the game left
+    assert got["game"] == (0.5, 0.0)                                            # shows more of its right side
+
+
+def test_the_caption_can_sit_anywhere_across_and_up_and_down():
+    from clipstudio import captions
+    words = [{"w": "bhai", "s": 1.0, "e": 1.4}, {"w": "kya", "s": 1.5, "e": 1.9}]
+    style = dict(captions.style_of({}), place="custom", y=900, x=25)
+    ass = captions.build_ass(words, 0.0, 5.0, style)
+    cap = next(line for line in ass.splitlines() if line.startswith("Style: Cap,"))
+    left, right, height = (int(v) for v in cap.split(",")[-4:-1])
+    assert (left + 1080 - right) / 2 == 270 and height == 900          # its middle a quarter across, 900 up
+    assert captions.caption_margins({"x": 50}) == (70, 70)              # the middle, as before
+
+
+def test_dragging_the_caption_on_the_phone_moves_it():
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QImage, QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from clipstudio import captions
+    from clipstudio.ui.phone import Phone
+    app = QApplication.instance() or QApplication([])
+    phone = Phone()
+    phone.resize(400, 720)
+    phone.set_style(0.0, captions.style_of({}))
+    phone.set_clip([{"w": "bhai", "s": 0.0, "e": 2.0}], "blur", None)
+    phone.frame = QImage(160, 90, QImage.Format.Format_RGB32)
+    phone.grab()                                                        # draws once, so the caption has a place
+    assert phone.caption_box is not None
+    moved = []
+    phone.caption_moved.connect(lambda x, y: moved.append((x, y)))
+    s = phone.screen_rect()
+    start = phone.caption_box.center()
+    by = QPointF(-s.width() * .25, -s.height() * .25)
+    for kind, pos in ((QMouseEvent.Type.MouseButtonPress, start), (QMouseEvent.Type.MouseMove, start + by),
+                      (QMouseEvent.Type.MouseButtonRelease, start + by)):
+        buttons = Qt.MouseButton.NoButton if kind == QMouseEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+        event = QMouseEvent(kind, pos, pos, Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
+        {QMouseEvent.Type.MouseButtonPress: phone.mousePressEvent, QMouseEvent.Type.MouseMove: phone.mouseMoveEvent,
+         QMouseEvent.Type.MouseButtonRelease: phone.mouseReleaseEvent}[kind](event)
+    middle = captions.caption_y(captions.style_of({}))
+    assert moved == [(25, middle + 480)]                               # a quarter left, a quarter of 1920 higher
+
+
+def test_a_look_saved_from_one_clip_goes_onto_another_and_keeps_its_own_words_and_style():
+    from clipstudio import edit
+    styled = {"layout": "float", "edit": {"cam_shape": "box", "float_size": .81, "cam_x": .5, "game_zoom": 1.75,
+                                          "game_py": .86, "gain_db": 3.0, "cuts": [[1, 2]],
+                                          "caption_style": {"preset": "neon", "place": "custom", "x": 50, "y": 1096}}}
+    template = edit.look_of(styled)
+    assert template["layout"] == "float" and template["look"]["float_size"] == .81
+    assert template["caption"] == {"place": "custom", "x": 50, "y": 1096}
+    assert "gain_db" not in template["look"] and "cuts" not in template["look"]      # those belong to the clip
+    other = {"layout": "auto", "edit": {"gain_db": -2.0, "caption_style": {"preset": "fire", "size": 100}}}
+    layout, new = edit.with_look(other, template)
+    assert layout == "float" and new["game_zoom"] == 1.75 and new["gain_db"] == -2.0
+    assert new["caption_style"] == {"preset": "fire", "size": 100, "place": "custom", "x": 50, "y": 1096}
+
+
+def with_positions(screens, fights):
+    """Adds where the top line sits: a centred boss bar whose left end stays at 70 and right end shrinks in each fight."""
+    import numpy as np
+    t = screens["times"]
+    n = t.size
+    screens.update(top_row=np.full(n, 8.0), top_x0=np.full(n, 30.0), top_x1=np.full(n, 48.0),
+                   bottom_row=np.zeros(n), bottom_x0=np.zeros(n), bottom_x1=np.zeros(n))
+    for a, b in fights:
+        k = (t >= a) & (t <= b)
+        screens["top_x0"][k] = 70.0
+        screens["top_x1"][k] = 122.0 - 40 * (t[k] - a) / max(b - a, 1)
+    return screens
+
+
+def test_a_souls_like_stream_gets_its_deaths_and_the_boss_it_beat_from_the_screen():
+    import numpy as np
+    from clipstudio import detect, games, screen
+    t = np.arange(0, 600, .5)
+    dark, red = np.full(t.size, 60.0), np.zeros(t.size)
+    top, bottom = np.full(t.size, .12), np.full(t.size, .15)
+    for a, b in ((100, 160), (190, 250), (300, 420)):          # three tries at one boss
+        top[(t >= a) & (t <= b)] = .26
+    for d in (162, 252, 500):                                   # died twice to it, then once on the way, later
+        k = (t >= d) & (t <= d + 3)
+        dark[k], red[k] = 2.0, .13
+    k = (t >= 520) & (t <= 523)                                 # a cutscene fade: dark, no red text
+    dark[k] = 2.0
+    screens = with_positions({"times": t, "dark": dark, "red": red, "top": top, "bottom": bottom},
+                             ((100, 160), (190, 250), (300, 420)))
+    assert screen.deaths(screens) == [162.0, 252.0, 500.0]
+    fights = screen.fights(screen.attempts(screens))
+    assert len(fights) == 1 and len(fights[0]) == 3 and fights[0][-1]["won"]
+    found, counts = detect.screen_moments(screens, None, 600, "phantomblade")
+    assert counts == {"deaths": 3, "bosses": 1, "beaten": 1, "montages": 1}
+    import json
+    json.dumps(counts)                                          # saved in the stream's report
+    titles = sorted(m["title"] for m in found)
+    assert titles == ["Boss down after 3 tries", "Boss got me (try 1)", "Boss got me (try 2)", "Death",
+                      "Died 2 times, then beat the boss"]
+    win = next(m for m in found if m["title"].startswith("Boss down"))
+    assert "kills" in win["tags"] and win["events"] == [{"t": 420.0, "kind": "kill"}]
+    assert games.genre_of("phantomblade") == "souls" and games.reads_screen("phantomblade")
+    assert games.genre_weights("phantomblade", {"deaths": 1.0, "funny": 1.0})["deaths"] == 1.5
+    assert not games.reads_screen("valorant") and games.genre_of("forza") == "racing"
+
+
+def test_a_horror_streams_scares_are_clips():
+    import numpy as np
+    from clipstudio import detect
+    loud = np.full(300, -40.0)
+    loud[120] = -20.0                                           # the room goes quiet, then a sudden loud moment
+    lanes = {"shout": np.zeros(300), "laugh": np.zeros(300)}
+    lanes["shout"][121] = .4                                    # and you scream
+    found = detect.genre_moments("horror", loud, lanes, 300)
+    assert [m["title"] for m in found] == ["Jump scare"] and found[0]["peak"] == 120
+    assert detect.genre_moments("story", loud, lanes, 300) == []
+
+
+def test_what_you_say_marks_a_death_or_a_win_but_a_game_characters_line_does_not():
+    from clipstudio import detect
+
+    def said(text):
+        return [{"w": w, "s": i, "e": i + .5} for i, w in enumerate(text.split())]
+    clip = {"tags": ["hype"], "events": []}
+    assert detect.speech_tags(clip, said("arre bhai main mar gaya yaar")) == [("deaths", "You said you died")]
+    assert detect.speech_tags({"tags": ["funny"], "events": []}, said("Finally! Let's go bhai")) == \
+        [("hype", "You celebrated")]
+    assert detect.speech_tags(clip, said("Rush in and you surely die")) == []          # an NPC, not you
+    assert detect.speech_tags({"tags": [], "events": [{"t": 1, "kind": "death"}]}, said("mar gaya")) == []
+
+
+def test_captioning_a_saved_clip_never_cuts_off_its_death_or_kill():
+    from clipstudio import detect
+    clip = {"start": 596.0, "end": 618.0, "peak": 612.0, "score": 3.0, "reasons": [], "tags": ["deaths"],
+            "events": [{"t": 611.6, "kind": "death"}]}
+    words = [{"w": "bhai", "s": 614.1, "e": 614.6}, {"w": "phir", "s": 615.0, "e": 615.4},
+             {"w": "se", "s": 617.0, "e": 617.3}]
+    out = detect.refine_with_words(clip, words)
+    assert out["start"] <= 611.6 - 3 and out["end"] >= 611.6 + 2
+
+
+def test_a_boss_that_took_many_tries_gets_a_montage_of_every_death_then_the_win():
+    import numpy as np
+    from clipstudio import detect, edit, effects, popups, screen
+    t = np.arange(0, 1300, .5)
+    dark, red = np.full(t.size, 60.0), np.zeros(t.size)
+    top, bottom = np.full(t.size, .12), np.full(t.size, .15)
+    tries = [(100, 190), (210, 330), (350, 500), (520, 640), (660, 900)]   # four deaths, then the win
+    for a, b in tries:
+        top[(t >= a) & (t <= b)] = .26
+    for a, b in tries[:-1]:
+        k = (t >= b + 2) & (t <= b + 5)
+        dark[k], red[k] = 2.0, .13
+    screens = with_positions({"times": t, "dark": dark, "red": red, "top": top, "bottom": bottom}, tries)
+    found, counts = detect.screen_moments(screens, None, 1300, "phantomblade")
+    assert counts["montages"] == 1
+    montage = next(m for m in found if m.get("montage"))
+    assert montage["title"] == "Died 4 times, then beat the boss" and "kills" in montage["tags"]
+    clip = dict(montage, layout="auto")
+    assert edit.length(clip) <= detect.MONTAGE_MAX and len(edit.keep_ranges(clip)) == 5     # 4 deaths + the win
+    assert [label for _, label in effects.tally(clip, "phantomblade")] == ["TRY 1", "TRY 2", "TRY 3", "TRY 4",
+                                                                          "BOSS DOWN"]
+    assert [kind for _, kind in popups.events(clip)] == ["death"] * 4 + ["kill1"]
+    picked = detect.select(found, 20)                   # the montage and the single deaths are all kept
+    assert any(m.get("montage") for m in picked) and sum("deaths" in m["tags"] for m in picked) >= 5
+
+
+
+def test_subtitles_cinema_bars_and_menus_are_not_boss_fights():
+    import numpy as np
+    from clipstudio import screen
+    t = np.arange(0, 400, .5)
+    n = t.size
+    screens = {"times": t, "dark": np.full(n, 60.0), "red": np.zeros(n), "top": np.full(n, .3),
+               "top_row": np.full(n, 6.0), "top_x0": np.full(n, 64.0), "top_x1": np.full(n, 128.0),   # a still logo
+               "bottom": np.full(n, .4), "bottom_row": np.full(n, 95.0)}
+    rng = np.random.default_rng(3)
+    half = rng.integers(10, 40, n).astype(float)                    # centred subtitles of changing length
+    screens["bottom_x0"], screens["bottom_x1"] = 96 - half, 96 + half
+    assert screen.attempts(screens) == []
+    screens["bottom_x0"], screens["bottom_x1"] = np.full(n, 20.0), np.full(n, 60.0) + half   # a cinema bar
+    assert screen.attempts(screens) == []

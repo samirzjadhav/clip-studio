@@ -1,0 +1,46 @@
+{
+ "category": "horror",
+ "name": "Horror",
+ "evidence": "Longest pause kept and zooms a minute from longform.GENRE_STYLE['horror'] (the measured pace of the first ten reference videos). Zooms a minute are a starting value: the v2 counts they came from were upper bounds, and the v3 zoom detector failed its check by eye (docs/research/v3-results.md). Lead-up and reaction windows and the lists of highlights, protected and compressed moments are starting rules, not measurements; stage 4 tunes them against golden plans from the user's own streams. Suspense silence is protected from dead-air cuts whatever the pause rule says (game-profiles spec).",
+ "max_pause_s": 1.0,
+ "lead_up_s": 15,
+ "reaction_s": 8,
+ "highlights": [
+  "jumpscare",
+  "scream",
+  "chase",
+  "death",
+  "funny reaction"
+ ],
+ "protect": [
+  "suspense silence",
+  "footsteps",
+  "build-up before a scare",
+  "the scream and the reaction after it"
+ ],
+ "compress": [
+  "menus",
+  "loading",
+  "backtracking"
+ ],
+ "montage": [],
+ "effects": {
+  "zoom": {
+   "per_minute": 1.8,
+   "min_gap_s": 15
+  }
+ },
+ "objective_phrases": [
+  "aaj hum",
+  "aaj",
+  "is video mein",
+  "today we",
+  "today i",
+  "goal hai",
+  "let's try",
+  "chalo"
+ ],
+ "suspense": true,
+ "whole_dialogue": true,
+ "quiet_play": "cut"
+}
