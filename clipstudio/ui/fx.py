@@ -79,13 +79,17 @@ def alpha(color, value):
 
 def font(size=13, weight=QFont.Weight.Normal):
     f = QFont("Segoe UI")
-    f.setPixelSize(size)
+    f.setFamilies(["Segoe UI Variable Text", "Segoe UI", "Nirmala UI"])
+    f.setPixelSize(max(int(round(size * T.scale())), 8))       # the user's text size (Settings > Appearance)
     f.setWeight(weight)
     return f
 
 
 def glow(p, rect, radius, color, strength=1.0, spread=10):
-    """A soft halo from a few stacked outlines: far cheaper than a blur effect on every repaint."""
+    """A soft halo from a few stacked outlines: far cheaper than a blur effect on every repaint. None in a flat
+    look."""
+    if T.flat():
+        return
     p.setBrush(Qt.BrushStyle.NoBrush)
     for i in range(spread, 0, -2):
         p.setPen(QPen(alpha(color, 26 * strength * (1 - i / (spread + 2))), 2))
@@ -139,6 +143,7 @@ ICONS = {
              "O 9 11 1.6 O 15 11 1.6 M10.5 20 L10.5 17.5 M13.5 20 L13.5 17.5",
     "laugh": "O 12 12 9 M7.5 13 C8.5 18 15.5 18 16.5 13 Z M8 9 L10 10 L8 11 M16 9 L14 10 L16 11",
     "target": "O 12 12 8 O 12 12 3 M12 2 L12 6 M12 18 L12 22 M2 12 L6 12 M18 12 L22 12",
+    "assist": "O 12 12 8 M12 8 L12 16 M8 12 L16 12",
     "bolt": "M13 3 L5 14 L11 14 L10 21 L19 10 L13 10 Z",
     "trash": "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 20 L17 20 L18 7 M10 11 L10 16 M14 11 L14 16",
 }
@@ -200,7 +205,7 @@ def draw_ring(p, rect, value, color, track=None, width=4):
 def panel(p, rect, radius=14, fill=None, line=None):
     p.setBrush(fill or T.PANEL)
     p.setPen(QPen(line or T.LINE, 1))
-    p.drawRoundedRect(rect, radius, radius)
+    p.drawRoundedRect(rect, T.r(radius), T.r(radius))
 
 
 class Aurora(QWidget):
@@ -217,6 +222,8 @@ class Aurora(QWidget):
 
     def tick(self):
         window = self.window()
+        if T.flat():
+            return                  # a flat look's background stands still: nothing to repaint
         if MOTION.on and not self.calm and window.isVisible() and not window.isMinimized():
             self.phase += 0.012
             self.update()
@@ -251,22 +258,36 @@ class Aurora(QWidget):
 
 
 class Pages(QStackedWidget):
-    """Pages cross-slide. It animates a picture of each page, so live widgets underneath stay untouched."""
+    """Pages cross-slide. It animates a picture of each page, so live widgets underneath stay untouched.
+
+    A stacked widget normally refuses to be smaller than its biggest page, even the ones not on screen.
+    The window would then be stuck at the long-video page's size and could not be resized.
+    """
 
     def __init__(self):
         super().__init__()
         self.shade = None
+
+    def minimumSizeHint(self):
+        page = self.currentWidget()
+        return page.minimumSizeHint() if page is not None else super().minimumSizeHint()
+
+    def sizeHint(self):
+        page = self.currentWidget()
+        return page.sizeHint() if page is not None else super().sizeHint()
 
     def go(self, widget):
         if widget is self.currentWidget():
             return
         if not MOTION.on or not self.isVisible():
             self.setCurrentWidget(widget)
+            self.updateGeometry()
             return
         root = self.window().centralWidget()
         area = QRect(self.mapTo(root, self.rect().topLeft()), self.size())
         before = root.grab(area)
         self.setCurrentWidget(widget)
+        self.updateGeometry()
         widget.layout() and widget.layout().activate()
         after = root.grab(area)
         if self.shade:
@@ -317,11 +338,16 @@ class Button(QPushButton):
         self.spinner = QTimer(self, interval=16, timeout=self.turn)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setFont(font(13, QFont.Weight.DemiBold if primary else QFont.Weight.Medium))
+        self.restyle()
+
+    def restyle(self):
+        """Font and size again, after a change of appearance."""
+        self.setFont(font(13, QFont.Weight.DemiBold if self.primary else QFont.Weight.Medium))
+        self.updateGeometry()
 
     def sizeHint(self):
         text = self.fontMetrics().horizontalAdvance(self.text())
-        return QSize(text + (28 if self.text() else 18) + (24 if self.icon_name else 0) + 8, 44)
+        return QSize(text + (28 if self.text() else 18) + (24 if self.icon_name else 0) + 8, T.dense(44))
 
     def minimumSizeHint(self):
         return self.sizeHint()
@@ -393,8 +419,11 @@ class Button(QPushButton):
         if on and self.hover > 0.01 and not self.flat:
             glow(p, r, 9, mix(T.A2 if self.primary else accent, T.GOOD, self.success), self.hover * 1.5, 6)
         shape = QPainterPath()
-        shape.addRoundedRect(r, 9, 9)
-        if self.primary and on:
+        shape.addRoundedRect(r, T.r(9), T.r(9))
+        if self.primary and on and T.flat():
+            p.setBrush(mix(mix(T.A1, T.A2, self.hover * .8), T.GOOD, self.success))
+            p.setPen(Qt.PenStyle.NoPen)
+        elif self.primary and on:
             g = QLinearGradient(r.topLeft(), r.bottomRight())
             g.setColorAt(0, mix(mix(T.A1, T.A2, self.hover * .35), T.GOOD, self.success))
             g.setColorAt(1, mix(mix(T.A2, T.A1, 1 - self.hover * .7 - .3), QColor("#059669"), self.success))
@@ -403,13 +432,17 @@ class Button(QPushButton):
         elif self.flat:
             p.setBrush(alpha(mix(T.TEXT, T.GOOD, self.success), 22 * max(self.hover, self.success)))
             p.setPen(Qt.PenStyle.NoPen)
+        elif T.flat():
+            p.setBrush(T.surf(255, self.hover) if on else T.surf(140))
+            edge = mix(T.BAD, T.GOOD, self.success) if self.danger or self.success else T.TEXT
+            p.setPen(QPen(alpha(edge, (26 + 34 * self.hover) if on else 14), 1))
         else:
             p.setBrush(T.surf(220 + 20 * self.hover, self.hover) if on else T.surf(150))
             p.setPen(QPen(alpha(accent, (120 + 100 * self.hover) if on else 40), 1))
         p.drawPath(shape)
         p.save()
         p.setClipPath(shape)
-        if self.primary and on and 0 < self.sweep < 1:          # a band of light crossing the button
+        if self.primary and on and 0 < self.sweep < 1 and not T.flat():     # a band of light crossing it
             x = r.left() - r.width() * .4 + r.width() * 1.8 * self.sweep
             band = QLinearGradient(QPointF(x - 30, 0), QPointF(x + 30, 0))
             band.setColorAt(0, alpha(T.TEXT, 0))
@@ -419,7 +452,7 @@ class Button(QPushButton):
         if self.ripple < 1:
             reach = math.hypot(r.width(), r.height()) * (.15 + self.ripple)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(alpha(T.TEXT, 70 * (1 - self.ripple)))
+            p.setBrush(alpha(T.TEXT, (30 if T.flat() else 70) * (1 - self.ripple)))
             p.drawEllipse(self.ripple_at, reach, reach)
         p.restore()
         color = (T.ON if self.primary and not self.success else T.TEXT) if on else T.FAINT
@@ -507,8 +540,11 @@ class Segmented(QWidget):
         self.options = options
         self.index = 0
         self.pill = 0.0
-        self.setFixedHeight(40)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.restyle()
+
+    def restyle(self):
+        self.setFixedHeight(T.dense(40))
         self.setFont(font(12, QFont.Weight.Medium))
 
     def set(self, value):
@@ -532,18 +568,27 @@ class Segmented(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        panel(p, r, 10, T.deep(220))
+        flat = T.flat()
+        panel(p, r, 9 if flat else 10, T.deep(255) if flat else T.deep(220))
         w = r.width() / len(self.options)
         pill = QRectF(r.x() + w * self.pill + 3, r.y() + 3, w - 6, r.height() - 6)
-        g = QLinearGradient(pill.topLeft(), pill.bottomRight())
-        g.setColorAt(0, T.A1)
-        g.setColorAt(1, T.A2)
-        p.setBrush(QBrush(g))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(pill, 8, 8)
-        p.setFont(self.font())
+        if flat:
+            p.setBrush(T.SURF_HI)
+            p.setPen(QPen(alpha(T.TEXT, 22), 1))
+        else:
+            g = QLinearGradient(pill.topLeft(), pill.bottomRight())
+            g.setColorAt(0, T.A1)
+            g.setColorAt(1, T.A2)
+            p.setBrush(QBrush(g))
+            p.setPen(Qt.PenStyle.NoPen)
+        p.drawRoundedRect(pill, T.r(7 if flat else 8), T.r(7 if flat else 8))
         for i, (label, _) in enumerate(self.options):
-            p.setPen(T.TEXT if abs(self.pill - i) < .5 else T.MUTE)
+            chosen = abs(self.pill - i) < .5
+            f = QFont(self.font())
+            if flat and chosen:
+                f.setWeight(QFont.Weight.DemiBold)
+            p.setFont(f)
+            p.setPen(T.TEXT if chosen else T.MUTE)
             p.drawText(QRectF(r.x() + w * i, r.y(), w, r.height()), Qt.AlignmentFlag.AlignCenter, label)
 
 

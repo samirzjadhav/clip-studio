@@ -1,0 +1,49 @@
+{
+ "category": "souls-like",
+ "name": "Souls-like",
+ "evidence": "Longest pause kept and zooms a minute from longform.GENRE_STYLE['souls'] (the measured pace of the first ten reference videos). Zooms a minute are a starting value: the v2 counts they came from were upper bounds, and the v3 zoom detector failed its check by eye (docs/research/v3-results.md). Lead-up and reaction windows and the lists of highlights, protected and compressed moments are starting rules, not measurements; stage 4 tunes them against golden plans from the user's own streams. Death transitions: an inserted colour-bars transition after a death was confirmed by eye in Xyaa's Elden Ring video (LTWFo3zJtkA, 174.5 s).",
+ "max_pause_s": 2.5,
+ "lead_up_s": 10,
+ "reaction_s": 6,
+ "highlights": [
+  "boss win",
+  "death",
+  "boss attempt",
+  "funny moment"
+ ],
+ "protect": [
+  "the fight before a death or a win",
+  "boss intro cutscenes"
+ ],
+ "compress": [
+  "menus",
+  "loading",
+  "running back to the boss"
+ ],
+ "montage": [
+  "repeated boss attempts"
+ ],
+ "effects": {
+  "zoom": {
+   "per_minute": 0.4,
+   "min_gap_s": 15
+  },
+  "transition": {
+   "per_minute": 1.0,
+   "min_gap_s": 30
+  }
+ },
+ "objective_phrases": [
+  "aaj hum",
+  "aaj",
+  "is video mein",
+  "today we",
+  "today i",
+  "goal hai",
+  "let's try",
+  "chalo"
+ ],
+ "whole_dialogue": true,
+ "quiet_play": "cut",
+ "suspense": false
+}

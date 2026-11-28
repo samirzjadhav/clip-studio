@@ -27,9 +27,12 @@ MENU_GAP = 12                       # keyframes between rounds before a new matc
 SKULL = 180                         # crop around the kill banner
 BANNER_W, HALF = 200, 80            # the banner crop is wider, so the mirror axis can shift a little
 MIRROR, EDGES = .7, 8               # banners measured .75-.96 symmetric with edges 9-41; game scenes under .55
+PEAK_MIRROR = .75                   # a banner reaches this at least once; the buy menu's ability "+" holds at .70-.71
 STRAIGHT = 1.2                      # banners measured .55-1.18, the buy menu's tiles 1.2-1.34 and up
 LONGEST_BANNER = 3.5                # seconds; banners hold about 2, the buy menu's symmetric tiles stay for many
 CONTAINED = 2.0                     # banners' edges sit 2-8x more inside the ring than outside; doorways about 1.5
+FEW_ROUNDS, SOME_PLAY = 8, .15     # under 8 rounds covering under 15% of the stream is not Valorant: a real stream
+                                   # was 80% rounds, a Phantom Blade stream read as 3 chance rounds in 3% of it
 STUCK = 0.8                         # how often a slot may be filled beside an empty one before it counts as an overlay
 
 
@@ -204,6 +207,9 @@ def read_game(times, slots, strips):
     rounds = [(a, trim_round(allies, enemies, a, b)) for a, b in split_rounds(allies, enemies)]
     if len(rounds) < 3:
         return None
+    share = sum(b - a + 1 for a, b in rounds) / times.size
+    if len(rounds) < FEW_ROUNDS and share < SOME_PLAY:
+        return None             # a few chance "rounds" in another game's picture: Valorant streams are mostly rounds
     deaths, known = alive_track(rounds, allies, enemies, strips)
     events = []
     live = np.zeros(times.size, dtype=bool)
@@ -225,7 +231,8 @@ def read_game(times, slots, strips):
         if lone_against and enemy[-1] == 0 and n not in deaths:
             events.append({"t": float(times[b]), "from": float(times[b]), "kind": "clutch", "round": n + 1,
                            "against": lone_against})
-    return {"game": "Valorant", "events": events, "rounds": len(rounds), "live": live, "times": times}
+    return {"game": "Valorant", "events": events, "rounds": len(rounds), "live": live, "times": times,
+            "spans": [(float(times[a]), float(times[b])) for a, b in rounds]}
 
 
 def diagnose(times, slots):
@@ -302,31 +309,121 @@ def skull_runs(frames, fps=4):
     """Finds kill banners in crops around the crosshair. A banner holds for a second or two, never much longer."""
     if not len(frames):
         return []
-    hits = [is_banner(f) for f in frames]
+    scores = [banner_score(f) for f in frames]
+    hits = [sym >= MIRROR and edges >= EDGES and inside >= CONTAINED and lines < STRAIGHT
+            for sym, edges, inside, lines in scores]
     runs, start = [], None
     for i, on in enumerate(hits + [False]):
         if on and start is None:
             start = i
         elif not on and start is not None:
-            if 3 <= i - start <= LONGEST_BANNER * fps:
+            if 3 <= i - start <= LONGEST_BANNER * fps and max(s[0] for s in scores[start:i]) >= PEAK_MIRROR:
                 runs.append(start / fps)
             start = None
     return runs
 
 
-def own_kills(source, start, end, view="scale=1920:1080"):
-    """Times of the streamer's own kills between two moments, read from the kill banner."""
-    start = max(start, 0.0)
+# Valorant's ASSIST notice, in the same spot under the crosshair as the kill banner: "< (hands) ASSIST >" in white.
+# Its bright pixels at half size, read off the streamer's own stream; the rows start 78 px down and 21 px in from the
+# banner crop's corner. Lit frames of the notice match it at .67-.82, everything else in a 2-hour stream under .4.
+ASSIST = (
+    "......................................................................#........",
+    ".......#.......................................................................",
+    "......#.................................................................#......",
+    ".....#................#..................................................#.....",
+    "....##...............#..###...............................................#....",
+    "...#..............##..###..................................................#...",
+    "..##..............#..#.####...........#...###..###..#..###.#####............#..",
+    ".##................##..#####.........##...#....#....#.#......#...............#.",
+    "#..................#..#####..........#.#..##...##...#..##....#................#",
+    ".#................#...######.........#.#....##....#.#....#...#...............##",
+    "..#..............#...#####..##......####.....#....#.#........#..............##.",
+    "...#.............#########.###......#...#.###..###..#..###...#.............##..",
+    "....#.............#####...###.............................................##...",
+    ".....#.............#.....#.#..............................................#....",
+    "......#..................................................................#.....",
+    ".......#................................................................#......",
+    "........#......................................................................",
+    ".........#.....................................................................",
+)
+_ASSIST = np.array([[c == "#" for c in row] for row in ASSIST], dtype=np.float32)
+_ASSIST = (_ASSIST - _ASSIST.mean()) / _ASSIST.std()
+ASSIST_AT = (39, 10)            # the pattern's corner in the half-size banner crop
+ASSIST_SHIFT = 3                # half-size pixels it may sit off that spot
+ASSIST_MATCH = .6
+
+
+def assist_score(frame):
+    """How much the banner crop (SKULL x BANNER_W, grey) looks like the ASSIST notice, -1 to 1."""
+    g = frame.astype(np.float32)
+    h = (g[0::2, 0::2] + g[1::2, 0::2] + g[0::2, 1::2] + g[1::2, 1::2]) / 4
+    th, tw = _ASSIST.shape
+    y0, x0 = ASSIST_AT
+    best = -1.0
+    for dy in range(-ASSIST_SHIFT, ASSIST_SHIFT + 1):
+        for dx in range(-ASSIST_SHIFT, ASSIST_SHIFT + 1):
+            patch = h[y0 + dy:y0 + dy + th, x0 + dx:x0 + dx + tw]
+            spread = patch.std()
+            if spread >= 1:
+                best = max(best, float(((patch - patch.mean()) / spread * _ASSIST).mean()))
+    return best
+
+
+def assist_runs(frames, fps=4):
+    """Times the ASSIST notice comes up in banner crops. It holds about 2 seconds."""
+    hits = [assist_score(f) >= ASSIST_MATCH for f in frames]
+    runs, start = [], None
+    for i, on in enumerate(hits + [False]):
+        if on and start is None:
+            start = i
+        elif not on and start is not None:
+            if 3 <= i - start <= LONGEST_BANNER * fps and not any(abs(start / fps - r) < 2.5 for r in runs):
+                runs.append(start / fps)
+            start = None
+    return runs
+
+
+def banner_frames(source, start, end, view="scale=1920:1080"):
+    """Grey crops under the crosshair, 4 a second, where the kill banner and the ASSIST notice show."""
     graph = "fps=4,%s,crop=%d:%d:%d:%d,format=gray" % (view, BANNER_W, SKULL, 960 - BANNER_W // 2, 860 - SKULL // 2)
     cmd = [tool("ffmpeg"), "-v", "error", "-ss", "%.3f" % start, "-t", "%.3f" % (end - start), *input_args(source),
            "-an", "-vf", graph, "-f", "rawvideo", "-"]
     out = subprocess.run(cmd, capture_output=True, creationflags=HIDE).stdout
     size = SKULL * BANNER_W
-    frames = np.frombuffer(out[:len(out) // size * size], np.uint8).reshape(-1, SKULL, BANNER_W)
-    return [start + t for t in skull_runs(frames)]
+    return np.frombuffer(out[:len(out) // size * size], np.uint8).reshape(-1, SKULL, BANNER_W)
+
+
+def own_marks(source, start, end, view="scale=1920:1080"):
+    """(kill times, assist times) of the streamer between two moments, read from the banner under the crosshair."""
+    start = max(start, 0.0)
+    frames = banner_frames(source, start, end, view)
+    return [start + t for t in skull_runs(frames)], [start + t for t in assist_runs(frames)]
+
+
+def own_kills(source, start, end, view="scale=1920:1080"):
+    """Times of the streamer's own kills between two moments, read from the kill banner."""
+    return own_marks(source, start, end, view)[0]
 
 
 CHUNK = 120             # seconds of banner crops read at once: 4 frames a second of a 3-hour stream would not fit
+
+
+def banner_marks(source, spans, view="scale=1920:1080", on_progress=None):
+    """(kill times, assist times) read from the banner alone over spans [(start, end)], usually around gunfire
+    (teach.windows). Valorant streams sweep this as well as the top bar, which misses Deathmatch and some kills."""
+    pieces = [(a, min(a + CHUNK + 2, b)) for s, b in spans for a in np.arange(s, b, CHUNK)]
+    total = sum(b - a for a, b in pieces) or 1.0
+    kills, assists, done = [], [], 0.0
+    for a, b in pieces:
+        found_kills, found_assists = own_marks(source, float(a), float(b), view)
+        for found, into in ((found_kills, kills), (found_assists, assists)):
+            for t in found:
+                if not any(abs(t - u) < 1.5 for u in into):
+                    into.append(t)
+        done += b - a
+        if on_progress:
+            on_progress(min(done / total, 1.0))
+    return sorted(kills), sorted(assists)
 
 
 def banner_kills(source, spans, view="scale=1920:1080", on_progress=None):
@@ -335,14 +432,4 @@ def banner_kills(source, spans, view="scale=1920:1080", on_progress=None):
 
     spans: [(start, end)] to look at, usually around gunfire (teach.windows). Returns kill times.
     """
-    pieces = [(a, min(a + CHUNK + 2, b)) for s, b in spans for a in np.arange(s, b, CHUNK)]
-    total = sum(b - a for a, b in pieces) or 1.0
-    found, done = [], 0.0
-    for a, b in pieces:
-        for t in own_kills(source, float(a), float(b), view):
-            if not any(abs(t - u) < 1.5 for u in found):
-                found.append(t)
-        done += b - a
-        if on_progress:
-            on_progress(min(done / total, 1.0))
-    return sorted(found)
+    return banner_marks(source, spans, view, on_progress)[0]

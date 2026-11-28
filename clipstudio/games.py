@@ -129,6 +129,10 @@ GAMES = {
                     "boss wins", 10, [(460, 420, 1000, 240)]),
     "wukong": _game("Black Myth: Wukong", "story", ("black myth", "black myth wukong", "wukong"),
                     ["#blackmythwukong", "#wukong"], "boss win", {1: "Boss down"}, "boss wins", 10),
+    "phantomblade": _game("Phantom Blade Zero", "story", ("phantom blade", "phantom blade zero", "phantom blade 0",
+                                                           "pbz"),
+                          ["#phantombladezero", "#phantomblade", "#soulslike"], "boss win", {1: "Boss down"},
+                          "boss wins", 10),
     "gow": _story("God of War", ("god of war", "gow", "god of war ragnarok", "ragnarok"),
                   ["#godofwar", "#godofwarragnarok"]),
     "spiderman": _story("Marvel's Spider-Man", ("spider man", "spiderman", "spider man 2"),
@@ -312,6 +316,44 @@ def taught(key):
     return key in GAMES and GAMES[key].get("reader") is None and bool(GAMES[key]["teach"])
 
 
+# What matters differs by kind of game. A souls-like stream is its deaths and the boss finally going down; a horror
+# stream is its scares; a racing or sports stream is its big finishes. Each genre weights the clip kinds that way, and
+# says whether the screen is read for death screens and boss health bars (screen.py).
+SOULS = ("eldenring", "darksouls", "sekiro", "wukong", "phantomblade")
+RACING = ("forza", "nfs", "asphalt", "f1", "ets2")
+GENRES = {
+    "souls": {"weights": {"deaths": 1.5, "kills": 1.5, "funny": 1.0, "hype": .8}, "screen": True,
+              "about": "deaths and the bosses you beat"},
+    "story": {"weights": {"funny": 1.2, "deaths": 1.2, "kills": 1.2}, "screen": True,
+              "about": "funny moments, deaths and boss fights"},
+    "horror": {"weights": {"funny": 1.3, "hype": 1.3}, "screen": True, "about": "scares and funny moments"},
+    "sandbox": {"weights": {"funny": 1.3}, "screen": True, "about": "funny moments and deaths"},
+    "racing": {"weights": {"hype": 1.3}, "screen": False, "about": "crashes and big finishes"},
+    "sports": {"weights": {"hype": 1.3, "kills": 1.2}, "screen": False, "about": "goals and big moments"},
+}
+
+
+def genre_of(key):
+    """The genre that decides what a stream is clipped for: souls, story, horror, sandbox, racing, sports, or ""."""
+    if key in SOULS:
+        return "souls"
+    if key in RACING:
+        return "racing"
+    kind = GAMES.get(key, {}).get("kind", "")
+    return {"story": "story", "classic": "story", "horror": "horror", "sandbox": "sandbox",
+            "sports": "sports"}.get(kind, "")
+
+
+def genre_weights(key, weights):
+    """The user's weights, tilted towards what this game's genre is worth clipping for."""
+    tilt = GENRES.get(genre_of(key), {}).get("weights", {})
+    return {name: value * tilt.get(name, 1.0) for name, value in weights.items()}
+
+
+def reads_screen(key):
+    return bool(GENRES.get(genre_of(key), {}).get("screen"))
+
+
 def no_notice(key):
     """Why a stream of this kind has nothing to read on screen, and where its clips come from instead."""
     name = name_of(key)
@@ -327,6 +369,14 @@ def describe(seen):
         return ""
     where = {"vertical": " The game was found inside your vertical layout.",
              "boxed": " The game was found inside your layout."}.get(seen.get("layout"), "")
+    if seen.get("screen"):
+        sc = seen["screen"]
+        name = seen.get("game") or "This game"
+        bosses = sc.get("bosses", 0)
+        boss = ("%d boss fight%s, %d beaten" % (bosses, "" if bosses == 1 else "s", sc.get("beaten", 0))
+                if bosses else "no boss fights")
+        return "%s: read from the screen: %d death%s, %s. Clips also come from your voice, laughter and chat.%s" % (
+            name, sc.get("deaths", 0), "" if sc.get("deaths", 0) == 1 else "s", boss, where)
     if seen.get("reader") == "valorant":
         team = seen.get("team_kills", 0)
         return ("Valorant HUD: %d rounds, %d kills by you%s, %d deaths, %d clutches.%s" % (

@@ -151,6 +151,7 @@ class WindowModes(QObject):
             self.show()
         elif self.window.isMinimized():
             self.window.showNormal() if self.current == "windowed" else self.apply(self.current)
+            QTimer.singleShot(0, self.fit_on_screen)
         else:
             self.window.show()
         self.window.raise_()
@@ -240,6 +241,43 @@ class WindowModes(QObject):
         state = self.window.windowState()
         if state & Qt.WindowState.WindowFullScreen:
             self.window.setWindowState(state & ~Qt.WindowState.WindowFullScreen)
+        # The native frame does not exist until the window is on screen, so fit on the next turn.
+        QTimer.singleShot(0, self.fit_on_screen)
+
+    def fit_on_screen(self):
+        """Pulls a normal window fully onto the desktop.
+
+        A size remembered from a taller screen hangs below the taskbar. The bottom edge is then
+        off the screen, so the window cannot be made smaller or larger by dragging it.
+        """
+        w = self.window
+        if self.current not in (None, "windowed"):
+            return
+        if not w.isVisible() or w.isMinimized() or w.isMaximized() or w.isFullScreen():
+            return
+        screen = w.screen() or QApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry().adjusted(1, 1, -1, -1)
+        frame = w.frameGeometry()
+        extra_w = max(0, frame.width() - w.width())
+        extra_h = max(0, frame.height() - w.height())
+        width = min(w.width(), max(480, area.width() - extra_w))
+        height = min(w.height(), max(320, area.height() - extra_h))
+        if width != w.width() or height != w.height():
+            w.resize(width, height)
+            frame = w.frameGeometry()
+        x, y = frame.x(), frame.y()
+        if frame.right() > area.right():
+            x -= frame.right() - area.right()
+        if frame.bottom() > area.bottom():
+            y -= frame.bottom() - area.bottom()
+        if x < area.left():
+            x = area.left()
+        if y < area.top():
+            y = area.top()
+        if x != frame.x() or y != frame.y():
+            w.move(x, y)
 
     # ---- the corner buttons
     def hover(self):
@@ -326,7 +364,13 @@ class WindowModes(QObject):
         wanted = bool(self.s.get("close_to_tray") or self.s.get("esc_to_tray")) and \
             QSystemTrayIcon.isSystemTrayAvailable()
         if wanted and self.icon is None:
-            self.icon = QSystemTrayIcon(self.window.windowIcon() or QApplication.windowIcon(), self)
+            icon = self.window.windowIcon()
+            if icon.isNull():
+                icon = QApplication.windowIcon()
+            if icon.isNull():
+                from .app import app_icon
+                icon = app_icon()
+            self.icon = QSystemTrayIcon(icon, self)
             self.icon.setToolTip(self.name)
             menu = QMenu(self.window)
             menu.addAction("Open %s" % self.name, self.show_again)

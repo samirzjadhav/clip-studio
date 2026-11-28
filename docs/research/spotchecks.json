@@ -1,0 +1,1261 @@
+{
+ "LTWFo3zJtkA": [
+  {
+   "t": 168.2,
+   "kind": "zoom in",
+   "verdict": "rejected",
+   "note": "desaturated, shrunk gameplay then the YOU DIED screen: a death sequence, not a zoom",
+   "tool": "v2"
+  },
+  {
+   "t": 174.5,
+   "kind": "zoom in",
+   "verdict": "rejected",
+   "note": "full-screen TV colour bars then black then the boss arena: an inserted transition after the death",
+   "tool": "v2"
+  },
+  {
+   "t": 232.6,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "gameplay; webcam unchanged; cannot tell from stills",
+   "tool": "v2"
+  },
+  {
+   "t": 271.9,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "gameplay; webcam unchanged; cannot tell from stills",
+   "tool": "v2"
+  }
+ ],
+ "6y23cQpanKA": [
+  {
+   "t": 104.4,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing barely changes across stills",
+   "tool": "v3.0"
+  },
+  {
+   "t": 357.73,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "rooftop view to a different place; webcam pose changes",
+   "tool": "v3.0"
+  },
+  {
+   "t": 400.6,
+   "kind": "zoom ramp",
+   "verdict": "rejected",
+   "note": "HUD money counter keeps its size: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 566.0,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing barely changes across stills",
+   "tool": "v3.0"
+  },
+  {
+   "t": 639.1,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different place or moment each side, no transition frame, webcam pose changes",
+   "tool": "v2"
+  },
+  {
+   "t": 865.77,
+   "kind": "freeze",
+   "verdict": "undecided",
+   "note": "car customisation menu with webcam showing; cannot tell a freeze from a still menu",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1067.8,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different place or moment each side, no transition frame, webcam pose changes",
+   "tool": "v2"
+  },
+  {
+   "t": 1189.0,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1442.8,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1459.3,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1551.8,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1633.17,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "same scene from another angle: could be a cutscene",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1760.8,
+   "kind": "zoom ramp",
+   "verdict": "rejected",
+   "note": "minimap keeps its size: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2174.17,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "the game map zooming itself; menu labels keep their size",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2646.1,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different place or moment each side, no transition frame, webcam pose changes",
+   "tool": "v2"
+  },
+  {
+   "t": 2855.0,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing barely changes across stills",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2872.37,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "tent to a garage: a different place and moment",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3417.7,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different place or moment each side, no transition frame, webcam pose changes",
+   "tool": "v2"
+  },
+  {
+   "t": 3605.2,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "cutscene in a car switching between characters: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3968.9,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "full-screen outro card, no webcam: an end card, not a freeze frame (webcam check fooled)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3976.03,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "full-screen outro card, no webcam: an end card, not a freeze frame (webcam check fooled)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3983.03,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "full-screen outro card, no webcam: an end card, not a freeze frame (webcam check fooled)",
+   "tool": "v3.0"
+  }
+ ],
+ "MvbjA4vmcLk": [
+  {
+   "t": 303.0,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "walking down a corridor: slight enlargement, no HUD to compare",
+   "tool": "v3.0"
+  },
+  {
+   "t": 303.4,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "as above",
+   "tool": "v3.0"
+  },
+  {
+   "t": 552.6,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 618.4,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 701.4,
+   "kind": "snap zoom",
+   "verdict": "undecided",
+   "note": "tiled wall before and after; cannot match the two views",
+   "tool": "v3.0"
+  },
+  {
+   "t": 940.8,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1019.7,
+   "kind": "zoom in",
+   "verdict": "undecided",
+   "note": "game framing changes, webcam same size and place: editor zoom or game camera",
+   "tool": "v2"
+  },
+  {
+   "t": 1098.73,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "valve and its on-screen Turn prompt both much bigger, webcam unchanged: an editor zoom on the game (factor larger than the 1.1 logged)",
+   "tool": "v3.0"
+  }
+ ],
+ "fp1Ywp3MmUU": [
+  {
+   "t": 6.67,
+   "kind": "still screen",
+   "verdict": "confirmed",
+   "note": "large meme caption overlay held on screen (editor-made)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 81.87,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "cutscene camera angle change; webcam is a frameless cut-out over the game, so its corner holds game pixels",
+   "tool": "v3.0"
+  },
+  {
+   "t": 180.7,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "game camera moving; stills cannot separate an editor zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 358.7,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "continuous motorbike shooting, no cut visible",
+   "tool": "v3.0"
+  },
+  {
+   "t": 750.2,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "game camera moving; stills cannot separate an editor zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 762.63,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "truck, white burst, truck on a trailer: a cut or an in-game event",
+   "tool": "v3.0"
+  },
+  {
+   "t": 836.7,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "game camera moving; stills cannot separate an editor zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1165.3,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "explosion then the game WASTED screen: game death transition, not clearly an edit",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1332.2,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "game camera moving; stills cannot separate an editor zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1412.03,
+   "kind": "still screen",
+   "verdict": "undecided",
+   "note": "end of video; later frames missing",
+   "tool": "v3.0"
+  }
+ ],
+ "4KiJJLR2Cto": [
+  {
+   "t": 420.3,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "black game loading screen with a tip; webcam showing but the streamer sat still",
+   "tool": "v3.0"
+  },
+  {
+   "t": 599.37,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "bridge to a different cliff area and the boss: a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 826.5,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "black game loading screen with a tip; webcam showing but the streamer sat still",
+   "tool": "v3.0"
+  },
+  {
+   "t": 829.5,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "black game loading screen with a tip; webcam showing but the streamer sat still",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1130.2,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing change too small to judge in stills",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1298.33,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "item menu to river gameplay: could be the menu closing",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1570.2,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "boss close-up, no HUD to compare",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1571.6,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing change too small to judge in stills",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2021.4,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "health bars bottom left look the same size; not clear",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2083.67,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same fight; a red tint, no cut",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2300.77,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "dark frame to an explosion: a flash, not a zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2803.53,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "red cloth, red mist, armoured warrior: an in-game cinematic or an edit",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3123.17,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "the game map screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3372.7,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "framing change too small to judge in stills",
+   "tool": "v3.0"
+  }
+ ],
+ "0CcSwtGqajY": [
+  {
+   "t": 1887.33,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "end credits to a blue screen: a game screen change",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1909.33,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "the game itself shrinks a circle into a window",
+   "tool": "v3.0"
+  }
+ ],
+ "IGa1yav2LJc": [
+  {
+   "t": 9.5,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "full-screen webcam in colour cuts to a closer black-and-white shot of the face: an editor reaction zoom",
+   "tool": "v3.0"
+  },
+  {
+   "t": 115.2,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "round 2 lobby to round 3: the round counter moves on; time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 646.53,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "round 3 to round 4; the corner webcam switches to a friend playing; time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1103.3,
+   "kind": "zoom ramp",
+   "verdict": "confirmed",
+   "note": "game cards and names enlarge, webcam unchanged: an editor zoom on the game",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1192.93,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "round 4 score to round 5; time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1761.93,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "title screen to a later round; time skipped",
+   "tool": "v3.0"
+  }
+ ],
+ "RHxyCfnHYPg": [
+  {
+   "t": 61.37,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "desert to the town, through a washed-out white frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 615.4,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "management menu to gameplay: could be the menu closing",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1161.5,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "road to the gas station: a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1345.43,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "HUD keeps its size: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1345.5,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "HUD icons keep their size: game camera turning",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1345.67,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "as above",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1345.7,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "HUD keeps its size: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1482.0,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "after an explosion the webcam is suddenly shown much bigger for the reaction: an editor webcam blow-up",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1748.1,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the channel outro card, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1752.5,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the channel outro card, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1758.33,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the channel outro card, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1766.43,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the channel outro card, not a freeze frame",
+   "tool": "v3.0"
+  }
+ ],
+ "AzzM1m3ogqw": [
+  {
+   "t": 0.07,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "opening: a blurred, zoomed-in lobby settles to the normal view: an editor zoom-out at the start",
+   "tool": "v3.0"
+  },
+  {
+   "t": 85.73,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "settings menu to round 2 in progress: time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 601.43,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "same arena, players moved: a skip or a game camera reset",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1174.97,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the game sound-prompt screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1265.1,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "the game spinning wheel appears: game screen change",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2084.6,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "results screen to a new round lobby: time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2326.2,
+   "kind": "still screen",
+   "verdict": "rejected",
+   "note": "the game sound-prompt screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2423.9,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "full-screen webcam punches in closer on the face: an editor zoom on the webcam",
+   "tool": "v3.0"
+  }
+ ],
+ "yDd-548Hxxg": [
+  {
+   "t": 0.1,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "opening: extreme close-up of the face settles to the full webcam shot",
+   "tool": "v3.0"
+  },
+  {
+   "t": 7.63,
+   "kind": "snap zoom",
+   "verdict": "confirmed",
+   "note": "full webcam cuts to a smaller, tilted black-and-white frame: an editor reaction effect (scale, desaturate, tilt)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 122.37,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "character card to a later mimic round: time skipped",
+   "tool": "v3.0"
+  },
+  {
+   "t": 899.27,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "lobby cuts to a friend's webcam shown full screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1827.53,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "game menu to another menu",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2931.73,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "score screen to the game logo: game end screens",
+   "tool": "v3.0"
+  }
+ ],
+ "qX0C9F_yxwE": [
+  {
+   "t": 273.7,
+   "kind": "zoom ramp",
+   "verdict": "rejected",
+   "note": "on-screen prompt keeps its size: game camera",
+   "tool": "v3.0"
+  },
+  {
+   "t": 968.83,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "a weapon or map menu, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1104.67,
+   "kind": "snap zoom",
+   "verdict": "rejected",
+   "note": "dark frame, white burst, statue: a flash",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1518.9,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "an in-game fire burst, same place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1707.77,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "a weapon or map menu, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2034.2,
+   "kind": "zoom ramp",
+   "verdict": "rejected",
+   "note": "cutscene camera moving to the sky",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2730.5,
+   "kind": "zoom ramp",
+   "verdict": "undecided",
+   "note": "forest to wheels; no HUD to compare",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2962.7,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "a weapon or map menu, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3001.17,
+   "kind": "freeze",
+   "verdict": "rejected",
+   "note": "a weapon or map menu, not a freeze frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3168.7,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "characters to a cloudy map view: could be the map opening",
+   "tool": "v3.0"
+  }
+ ],
+ "pjORAn-o2ok": [
+  {
+   "t": 446.93,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "block breaking, same scene carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 910.37,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "field to a similar field view",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1334.7,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "inventory menu to gameplay: could be the menu closing",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1882.7,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "dark cave to a lit crystal area",
+   "tool": "v3.0"
+  }
+ ],
+ "FZmddh1MuyE": [
+  {
+   "t": 220.73,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "the game TOTAL POWER LOSS screen going dark",
+   "tool": "v3.0"
+  },
+  {
+   "t": 843.0,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "hallway to another hallway spot",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1263.43,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "bright doorway to another room through a flash",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1769.37,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "room lights go out: a game event",
+   "tool": "v3.0"
+  }
+ ],
+ "euvUkqQy6gs": [
+  {
+   "t": 160.23,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "gameplay with a small webcam cuts to a full-screen webcam shot",
+   "tool": "v3.0"
+  },
+  {
+   "t": 737.47,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "the game Edit Sign dialog opening",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1821.93,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "orange path to a different build by water: a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 4137.67,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen webcam cuts back to underwater gameplay",
+   "tool": "v3.0"
+  }
+ ],
+ "x-au6b9ogrM": [
+  {
+   "t": 0.0,
+   "kind": "video",
+   "verdict": "rejected",
+   "note": "not gameplay: a makeup-guessing vlog filmed with a camera; left out of the gameplay tables",
+   "tool": "v3.0"
+  }
+ ],
+ "mAg3rdk6FLw": [
+  {
+   "t": 310.53,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "level list to the game Constructing level screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 733.13,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "victory screen carries on, no cut",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1055.97,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen close-up of his face cuts back to the level list",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1744.13,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "one level straight to another level with no loading shown",
+   "tool": "v3.0"
+  }
+ ],
+ "EBY2fqQEoEM": [
+  {
+   "t": 158.83,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same firefight carries on, no cut; mobile BGMI with no webcam (a HUD corner was taken for one)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 377.71,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "scoping in or out of a sniper sight: game view change",
+   "tool": "v3.0"
+  },
+  {
+   "t": 489.42,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "scoping in or out of a sniper sight: game view change",
+   "tool": "v3.0"
+  },
+  {
+   "t": 610.38,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same firefight carries on, no cut; mobile BGMI with no webcam (a HUD corner was taken for one)",
+   "tool": "v3.0"
+  }
+ ],
+ "nZbBLm76ZPs": [
+  {
+   "t": 259.77,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "store to another view of the store",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2046.77,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "the game white flash",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3386.07,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "store to another angle; subtitles on screen (source not known)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 4222.77,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen close-up of him cuts to the store supplies screen",
+   "tool": "v3.0"
+  }
+ ],
+ "4pwJVfMDRr0": [
+  {
+   "t": 0.0,
+   "kind": "video",
+   "verdict": "rejected",
+   "note": "not gameplay: a dumb charades vlog filmed with cameras; left out of the gameplay tables",
+   "tool": "v3.0"
+  }
+ ],
+ "QF5YpZI1wnk": [
+  {
+   "t": 123.93,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "DAY 4 gameplay cuts to an OBJECTIVE card over the game, webcam removed; a DAY N label stays on screen throughout",
+   "tool": "v3.0"
+  },
+  {
+   "t": 425.77,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same DAY 23 scene carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 724.87,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "DAY 60: a different scene, and the corner webcam switches to another player",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1133.63,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "DAY 99: a different place, then an OBJECTIVE card",
+   "tool": "v3.0"
+  }
+ ],
+ "S4dShKZqqDc": [
+  {
+   "t": 151.7,
+   "kind": "cut",
+   "verdict": "confirmed",
+   "note": "filmed vlog footage of a wardrobe: a camera cut (the video mixes vlog and gameplay)",
+   "tool": "v3.0"
+  },
+  {
+   "t": 313.47,
+   "kind": "cut",
+   "verdict": "confirmed",
+   "note": "webcam with a sound-wave graphic cuts to Roblox gameplay with the sister's webcam",
+   "tool": "v3.0"
+  },
+  {
+   "t": 513.87,
+   "kind": "cut",
+   "verdict": "confirmed",
+   "note": "a different obby section, and the webcam moves to the other side and switches person",
+   "tool": "v3.0"
+  },
+  {
+   "t": 750.0,
+   "kind": "cut",
+   "verdict": "confirmed",
+   "note": "plane level cuts to another player's webcam and room",
+   "tool": "v3.0"
+  }
+ ],
+ "6Fs5GJGDlOY": [
+  {
+   "t": 0.0,
+   "kind": "video",
+   "verdict": "rejected",
+   "note": "not gameplay: a Rangoli-making vlog filmed with cameras (it does use a TV colour-bars transition); left out of the gameplay tables",
+   "tool": "v3.0"
+  }
+ ],
+ "KUZNyUBx64s": [
+  {
+   "t": 458.67,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "rover to the rover a little later: a skip or the game moving on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 740.83,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "map screen to the interior to space: game screens",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2689.67,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same scene carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3397.33,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same scene carries on",
+   "tool": "v3.0"
+  }
+ ],
+ "HPhq4FVDAnI": [
+  {
+   "t": 0.0,
+   "kind": "video",
+   "verdict": "rejected",
+   "note": "mostly not gameplay: a who-knows-me-better challenge filmed outdoors and at a desk; left out of the gameplay tables",
+   "tool": "v3.0"
+  }
+ ],
+ "UKrwnPEKi5c": [
+  {
+   "t": 0.0,
+   "kind": "video",
+   "verdict": "undecided",
+   "note": "no webcam in this video; a HUD corner was taken for one, so jump and game cuts are not told apart reliably",
+   "tool": "v3.0"
+  },
+  {
+   "t": 103.3,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "battle to a different moment; large outlined comedy captions on screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 212.53,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "the USURPED I SAY caption shot cuts to a different field",
+   "tool": "v3.0"
+  },
+  {
+   "t": 424.97,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "game spectator view changes",
+   "tool": "v3.0"
+  },
+  {
+   "t": 493.87,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same battle; only the comedy captions change (*dead*, oh my god no!!)",
+   "tool": "v3.0"
+  }
+ ],
+ "mzpTzkcL93E": [
+  {
+   "t": 12.33,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen webcam intro with a 26 KILLS caption cuts to a BOOYAH graphic over the face",
+   "tool": "v3.0"
+  },
+  {
+   "t": 203.33,
+   "kind": "jump cut",
+   "verdict": "rejected",
+   "note": "same gameplay carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 433.6,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "gameplay to a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 861.6,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "gameplay cuts to a shrunk black-and-white frame of the game",
+   "tool": "v3.0"
+  }
+ ],
+ "ofgPZp3-WEg": [
+  {
+   "t": 127.99,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "night crane scene carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 791.56,
+   "kind": "cut",
+   "verdict": "confirmed",
+   "note": "car outside to inside a different car: a skip",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1343.14,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "same group standing, carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1927.56,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "the game satellite map zooming",
+   "tool": "v3.0"
+  }
+ ],
+ "OFKEXl9DTLY": [
+  {
+   "t": 9.07,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen webcam intro cuts to gameplay",
+   "tool": "v3.0"
+  },
+  {
+   "t": 82.7,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "gameplay to a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 621.2,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "inventory to gameplay: could be the inventory closing",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1549.43,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "overworld to the nether: a different place",
+   "tool": "v3.0"
+  }
+ ],
+ "zPaaCvVUp-g": [
+  {
+   "t": 532.8,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "dark scene into an in-game explosion",
+   "tool": "v3.0"
+  },
+  {
+   "t": 1523.16,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "same dark room carries on",
+   "tool": "v3.0"
+  },
+  {
+   "t": 2847.25,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "game camera or cutscene change around a soldier",
+   "tool": "v3.0"
+  },
+  {
+   "t": 3296.0,
+   "kind": "cut",
+   "verdict": "rejected",
+   "note": "same interior carries on",
+   "tool": "v3.0"
+  }
+ ],
+ "LwnGruokYMI": [
+  {
+   "t": 127.77,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "small corner webcam is suddenly shown big in a hexagon frame",
+   "tool": "v3.0"
+  },
+  {
+   "t": 429.7,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different place, and the webcam changes size",
+   "tool": "v3.0"
+  },
+  {
+   "t": 562.57,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "full-screen webcam cuts to helicopter gameplay",
+   "tool": "v3.0"
+  },
+  {
+   "t": 963.07,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "game menu to the game rating screen",
+   "tool": "v3.0"
+  }
+ ],
+ "gYFKJ8d5_bE": [
+  {
+   "t": 178.4,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "gameplay through a digital-glitch transition frame to a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 356.37,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "dark map to a tank scene: a different place",
+   "tool": "v3.0"
+  },
+  {
+   "t": 541.03,
+   "kind": "jump cut",
+   "verdict": "undecided",
+   "note": "small game picture to the squad screen",
+   "tool": "v3.0"
+  },
+  {
+   "t": 961.97,
+   "kind": "jump cut",
+   "verdict": "confirmed",
+   "note": "different weapon and place",
+   "tool": "v3.0"
+  }
+ ]
+}

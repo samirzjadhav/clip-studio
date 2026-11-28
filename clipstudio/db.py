@@ -37,12 +37,14 @@ class Library:
         self.con.executescript(SCHEMA)
         columns = [r["name"] for r in self.con.execute("PRAGMA table_info(sessions)")]
         # view: where the game sits in the recording, "x,y,w,h". report: what the game reader saw, as JSON.
-        for column in ("url", "folder", "game", "view", "report"):    # libraries made by older versions
+        # reader: a small copy of a downloaded stream, read for death screens and boss bars (screen.py)
+        for column in ("url", "folder", "game", "view", "report", "reader"):    # libraries made by older versions
             if column not in columns:
                 self.con.execute("ALTER TABLE sessions ADD COLUMN %s TEXT DEFAULT ''" % column)
         columns = [r["name"] for r in self.con.execute("PRAGMA table_info(clips)")]
         # captioned: "1" once speech recognition has run on the clip. Clips made by older versions were all captioned.
-        for column, empty in (("tags", "[]"), ("events", "[]"), ("edit", "{}"), ("captioned", "1")):
+        # upload: the YouTube title, description and tags the streamer edited, and the video once uploaded (JSON).
+        for column, empty in (("tags", "[]"), ("events", "[]"), ("edit", "{}"), ("captioned", "1"), ("upload", "{}")):
             if column not in columns:
                 self.con.execute("ALTER TABLE clips ADD COLUMN %s TEXT DEFAULT '%s'" % (column, empty))
 
@@ -54,6 +56,11 @@ class Library:
         with self.con:
             cur = self.con.execute("INSERT INTO sessions(name, source, created, record_start, url, folder) "
                                    "VALUES (?,?,?,?,?,?)", (name, source, time.time(), record_start, url, folder))
+        try:
+            from .cleanup import clear_leftovers
+            clear_leftovers(cur.lastrowid)      # a removed stream's files under this number are not this stream's
+        except Exception:
+            pass
         return cur.lastrowid
 
     def session(self, sid):
@@ -149,7 +156,7 @@ class Library:
     def uncaptioned(self, sid):
         """Clips still waiting for speech recognition, best first."""
         return [self._clip(r) for r in self.con.execute(
-            "SELECT * FROM clips WHERE session=? AND captioned='0' ORDER BY rank", (sid,))]
+            "SELECT * FROM clips WHERE session=? AND captioned IN ('0', 'again') ORDER BY rank", (sid,))]
 
     def clip(self, cid):
         row = self.con.execute("SELECT * FROM clips WHERE id=?", (cid,)).fetchone()
@@ -163,6 +170,7 @@ class Library:
         c["tags"] = json.loads(c.get("tags") or "[]")
         c["events"] = json.loads(c.get("events") or "[]")
         c["edit"] = json.loads(c.get("edit") or "{}")
+        c["upload"] = json.loads(c.get("upload") or "{}")
         return c
 
     def split_clip(self, cid, t):
@@ -197,7 +205,7 @@ class Library:
             self.con.execute("UPDATE clips SET rank=rank-1 WHERE session=? AND rank>?", (c["session"], c["rank"]))
 
     def update_clip(self, cid, **fields):
-        for key in ("words", "edit"):
+        for key in ("words", "edit", "upload"):
             if key in fields:
                 fields[key] = json.dumps(fields[key])
         names = ", ".join(k + "=?" for k in fields)

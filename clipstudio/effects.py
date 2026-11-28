@@ -31,7 +31,7 @@ def zoom_windows(clip, layout):
         if not kind:
             continue
         target, before, after = kind
-        if target == "cam" and layout != "stack":
+        if target == "cam" and layout not in ("stack", "float"):
             continue
         a, b = max(event["t"] - before, clip["start"]), min(event["t"] + after, clip["end"])
         if b > a:
@@ -75,18 +75,20 @@ TALLY_SECONDS = 1.2
 
 def tally(clip, game_key="valorant"):
     """[(finished-clip seconds, label)], one per kill: the running count named the way the game names it, so the
-    clip says KILL, DOUBLE KILL, TRIPLE KILL at the frame each one lands."""
+    clip says KILL, DOUBLE KILL, TRIPLE KILL at the frame each one lands. An assist says ASSIST and adds no kill."""
     if not clip_edit.settings(clip)["tally"]:
         return []
     from . import games
     keep = clip_edit.keep_ranges(clip)
-    kills = sorted(e["t"] for e in clip.get("events") or []
-                   if e.get("kind") == "kill" and clip["start"] <= e["t"] <= clip["end"])
-    out = []
-    for n, t in enumerate(kills, 1):
+    found = sorted((e["t"], e["kind"], e.get("label", "")) for e in clip.get("events") or []
+                   if (e.get("kind") in ("kill", "assist") or e.get("label")) and clip["start"] <= e["t"] <= clip["end"])
+    out, kills = [], 0
+    for t, kind, label in found:
+        kills += kind == "kill"
         at = clip_edit.to_output(t, keep)
         if at is not None:
-            out.append((round(at, 3), games.multi_name(game_key or "valorant", n).upper()))
+            out.append((round(at, 3), label.upper() if label else "ASSIST" if kind == "assist" else
+                        games.multi_name(game_key or "valorant", kills).upper()))
     return out
 
 

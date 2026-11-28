@@ -6,10 +6,13 @@ import shutil
 
 from .paths import tool
 
-FORMAT = "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b"
-# "res" is the smaller side, so a vertical 1080x1920 stream counts as 1080p. Capping height instead left vertical
+FORMAT = "bv*[vcodec!^=av01]+ba[ext=m4a]/bv*+ba[ext=m4a]/bv*+ba/b"
+# The sharpest copy up to 1440p: YouTube keeps H.264 only up to 1080p, and its 1440p VP9 copy of a 1080p60 stream
+# carries about 3x the bitrate (12 against 4 Mbps on a real stream), so clips come out much cleaner. At equal size
+# H.264 wins (lighter to decode), then VP9; AV1 only when nothing else exists, since not every PC decodes it well.
+# "res" is the smaller side, so a vertical 1440x2560 stream counts as 1440p. Capping height instead left vertical
 # streams with only their 360p copy. At equal size, the live copy usually has the higher bitrate, so it wins.
-SORT = ["res:1080", "fps", "tbr"]
+SORT = ["res:1440", "fps", "vcodec:h264", "tbr"]
 KEEP_FREE = 5e9                     # never leave a drive with less than this
 TYPICAL_BYTES_PER_SECOND = 700_000
 PLATFORMS = (("youtube", re.compile(r"^https?://(www\.|m\.)?(youtube\.com/(watch|live/)|youtu\.be/)", re.I)),
@@ -157,6 +160,48 @@ def download(url, folder, on_progress=lambda value, note: None):
     options = {**base_options(), "format": FORMAT, "format_sort": SORT, "merge_output_format": "mp4/mkv",
                "continuedl": True,
                "outtmpl": os.path.join(folder, "%(title).70B [%(id)s].%(ext)s"), "progress_hooks": [hook]}
+    with yt_dlp.YoutubeDL(options) as ydl:
+        info = ydl.extract_info(url, download=True)
+    return info["requested_downloads"][0]["filepath"]
+
+
+# A small H.264 copy of the stream, video only, for reading the screen. Deaths and boss bars are read at 192 x 108,
+# so 360p is plenty, and H.264 lets the reader decode keyframes only instead of every frame of a 1440p VP9 copy:
+# an 85-minute stream read in about a minute instead of six.
+READER_FORMAT = "bv*[vcodec^=avc1][height<=480]/bv*[height<=480]/wv*"
+READER_SORT = ["res:360", "vcodec:h264"]
+
+
+def download_reader_copy(url, folder):
+    """The reader copy's path. A few percent of the stream's size; it goes when the stream is removed."""
+    import yt_dlp
+    options = {**base_options(), "format": READER_FORMAT, "format_sort": READER_SORT, "continuedl": True,
+               "outtmpl": os.path.join(folder, "%(title).60B [%(id)s].reader.%(ext)s")}
+    with yt_dlp.YoutubeDL(options) as ydl:
+        info = ydl.extract_info(url, download=True)
+    return info["requested_downloads"][0]["filepath"]
+
+
+# The quick copy (sharp.py): 360p H.264 with the stream's own sound, so analysis starts after a few percent of the
+# download. "res" is the smaller side, so a vertical stream gets its 360-wide copy too. Its sound is the same m4a the
+# sharp copy gets, so what was heard on it holds for the sharp copy.
+QUICK_FORMAT = "bv[vcodec^=avc1]+ba[ext=m4a]/bv+ba[ext=m4a]/bv*+ba/b"
+QUICK_SORT = ["res:360", "vcodec:h264"]
+
+
+def download_quick_copy(url, folder, on_progress=lambda value, note: None):
+    """The quick copy's path. It is also the stream's reader copy afterwards."""
+    import yt_dlp
+
+    def hook(d):
+        if d.get("status") == "downloading":
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            done = d.get("downloaded_bytes") or 0
+            on_progress(done / total if total else 0.0, describe(done, total, d.get("eta")))
+
+    options = {**base_options(), "format": QUICK_FORMAT, "format_sort": QUICK_SORT, "merge_output_format": "mp4/mkv",
+               "continuedl": True, "outtmpl": os.path.join(folder, "%(title).60B [%(id)s].360p.%(ext)s"),
+               "progress_hooks": [hook]}
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=True)
     return info["requested_downloads"][0]["filepath"]

@@ -17,13 +17,52 @@ import math
 TARGET_LUFS = -14.0     # what YouTube Shorts, TikTok and Reels play at
 TRUE_PEAK = -1.5
 DEFAULTS = {"cuts": [], "mute": [], "auto_loud": True, "gain_db": 0.0, "fade_in": 0.0, "fade_out": 0.0, "pan": 0.0,
-            "caption_size": 84, "caption_y": 560, "caption_color": "FFE100", "zoom": True, "hook": "", "tally": True}
+            "caption_size": 84, "caption_y": 560, "caption_color": "FFE100", "zoom": True, "hook": "", "tally": True,
+            "popups": True, "popup_sound": True,
+            "cam_size": 0.0,    # the webcam's share of the screen height when stacked; 0 fits the webcam box's shape
+            "cam_zoom": 1.0,    # webcam zoom around its middle: above 1 in, below 1 out to show more around it
+            "game_zoom": 0.0,   # the game under the webcam: 1 shows its whole width, more zooms in; 0 fills the space
+            "cam_place": "top",     # Webcam + game: the webcam strip on "top" or at the "bottom"
+            "cam_shape": "box",     # Floating webcam: "box" or "circle"
+            "float_size": .45,      # Floating webcam: its width as a share of the screen's
+            "cam_x": .27, "cam_y": .16,     # Floating webcam: its middle, as shares of the screen's width and height
+            "cam_px": 0.0, "cam_py": 0.0,   # which part of the webcam shows, -1 to 1 across and down
+            "game_py": 0.0}                 # which part of the game shows up and down (pan is across), -1 to 1
 MIN_PART = 0.1
 METER_OFFSET = -3.0     # mono RMS reads 3 dB under stereo LUFS. Measured on seven real clips: within 1.7 dB after this
 
 
+# What a webcam template sets: where the webcam and the game sit and how big. The caption's place goes with it.
+LOOK_KEYS = ("cam_size", "cam_zoom", "game_zoom", "cam_place", "cam_shape", "float_size", "cam_x", "cam_y", "cam_px",
+             "cam_py", "game_py", "pan")
+CAPTION_PLACE_KEYS = ("place", "x", "y")
+
+
+def look_of(clip):
+    """{"layout", "look", "caption"} of a clip: everything a template keeps, nothing that belongs to this clip."""
+    e = settings(clip)
+    style = (clip.get("edit") or {}).get("caption_style") or {}
+    return {"layout": clip.get("layout", "auto"), "look": {k: e[k] for k in LOOK_KEYS},
+            "caption": {k: style[k] for k in CAPTION_PLACE_KEYS if k in style}}
+
+
+def with_look(clip, template):
+    """(layout, edit) of a clip once a template is applied: its look and caption place, the clip's own cuts, words,
+    sound and caption style kept."""
+    edit = {**(clip.get("edit") or {}), **template.get("look", {})}
+    if template.get("caption"):
+        edit["caption_style"] = {**(edit.get("caption_style") or {}), **template["caption"]}
+    return template.get("layout") or clip.get("layout", "auto"), edit
+
+
+# The Framed look: the webcam framed wide across the top, the game under it. Auto uses it whenever there is a webcam,
+# and a floating webcam starts from it; the streamer's own changes to a clip always win.
+FRAMED = {"cam_shape": "box", "float_size": .81, "cam_x": .5, "cam_y": .21, "game_zoom": 1.75, "game_py": .86}
+
+
 def settings(clip):
-    return {**DEFAULTS, **(clip.get("edit") or {})}
+    framed = FRAMED if clip.get("layout", "auto") in ("auto", "float") else {}
+    return {**DEFAULTS, **framed, **(clip.get("edit") or {})}
 
 
 def merge(ranges):
