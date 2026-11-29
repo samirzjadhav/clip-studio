@@ -11,6 +11,8 @@ Qt for Python / PySide6 (LGPL v3)
 faster-whisper and CTranslate2 (MIT), Whisper models (MIT)
 YAMNet sound classifier (Apache 2.0), Copyright The TensorFlow Authors. Downloaded on first use as an unmodified ONNX
   conversion from https://huggingface.co/audiomagic/yamnet-onnx, with AudioSet labels (CC BY 4.0).
+YAMNet class map (yamnet_class_map.csv, Apache 2.0), Copyright The TensorFlow Authors, from
+  https://github.com/tensorflow/models/tree/master/research/audioset/yamnet, included unmodified.
 ONNX Runtime (MIT)
 yt-dlp (Unlicense)
 pytchat (MIT), websockets (BSD), NumPy (BSD)

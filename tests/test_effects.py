@@ -163,3 +163,81 @@ def test_podcast_clips_are_not_tagged_as_gaming():
     assert "#gaming" not in tags and "#headshot" not in tags and "#podcast" in tags
     assert "#headshot" in insights.hashtags(clip, "Valorant", "hi")
     assert "#headshot" not in insights.hashtags(clip, "EA Sports FC", "en")
+
+
+def test_kill_and_death_popups_use_your_own_files_and_follow_the_toggles(tmp_path):
+    from clipstudio import popups, render
+    for name in ("kill1.gif", "kill2.PNG", "ace.gif", "kill1.mp3", "death.wav", "notes.txt"):
+        (tmp_path / name).write_bytes(b"x")
+    events = [{"kind": "kill", "t": 102}, {"kind": "kill", "t": 104}, {"kind": "death", "t": 106},
+              {"kind": "kill", "t": 107}, {"kind": "kill", "t": 108}, {"kind": "kill", "t": 109},
+              {"kind": "laugh", "t": 103}, {"kind": "kill", "t": 200}]
+    clip = {"start": 100.0, "end": 115.0, "events": events, "edit": {}}
+    assert popups.events(clip) == [(2.0, "kill1"), (4.0, "kill2"), (6.0, "death"), (7.0, "kill3"), (8.0, "kill4"),
+                                   (9.0, "ace")]
+    stickers = popups.stickers(clip, str(tmp_path))
+    assert [(a, k) for a, _, k, _ in stickers] == [(2.0, "kill1"), (4.0, "kill2"), (9.0, "ace")]   # only levels with a picture
+    assert stickers[0][1] == 3.5 and stickers[1][3].endswith("kill2.PNG")
+    sounds = popups.sounds(clip, str(tmp_path))
+    assert [(a, k) for a, k, _ in sounds] == [(2.0, "kill1"), (6.0, "death")]
+    assert popups.stickers({**clip, "edit": {"popups": False}}, str(tmp_path)) == []
+    assert popups.sounds({**clip, "edit": {"popup_sound": False}}, str(tmp_path)) == []
+    assert popups.events({**clip, "edit": {"cuts": [[103.0, 105.0]]}})[1] == (4.0, "death")    # a cut kill is gone, times close up
+    assert popups.scale_at(0) == .3 and abs(popups.scale_at(.12) - 1.2) < 1e-9 and abs(popups.scale_at(.22) - 1) < 1e-9
+    cmd = render.build_command("rec.mp4", clip, (1920, 1080), "out.mp4", facecam=(0, 0, 400, 300),
+                               encoder=("libx264", []), stickers=stickers, sounds=sounds)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert filters_in(graph) <= set(render.FILTERS), filters_in(graph) - set(render.FILTERS)
+    assert cmd.count("-ignore_loop") == 2 and cmd.count("-loop") == 1 and cmd.count("-itsoffset") == 3
+    assert "[4:a]" in graph and "[5:a]" in graph and "adelay=6000" in graph and "amix=inputs=3" in graph
+    assert (tmp_path / "README.txt").exists() is False                    # only made in the real pop-ups folder
+
+
+def test_your_own_gif_and_sound_render_at_the_kill(tmp_path):
+    from clipstudio import popups, render
+    import numpy as np
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=200x120:r=10:d=1",
+                    str(tmp_path / "kill1.gif")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=1500:d=0.5", str(tmp_path / "kill1.mp3")],
+                   check=True)
+    video = tmp_path / "rec.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=4",
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "4", "-c:v", "libx264", "-preset",
+                    "ultrafast", "-c:a", "aac", str(video)], check=True)
+    clip = {"id": 1, "start": 0.0, "end": 4.0, "peak": 2.0, "title": "pop", "words": [], "layout": "blur", "tags": [],
+            "events": [{"kind": "kill", "t": 2.0}], "edit": {"tally": False, "zoom": False}}
+    cmd = render.build_command(str(video), clip, (640, 360), str(tmp_path / "out.mp4"), encoder=("libx264", []),
+                               out=(360, 640), stickers=popups.stickers(clip, str(tmp_path)),
+                               sounds=popups.sounds(clip, str(tmp_path)))
+    subprocess.run(cmd, check=True, capture_output=True)
+
+    def frame_at(t):
+        out = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(tmp_path / "out.mp4"), "-frames:v",
+                              "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+        return np.frombuffer(out, np.uint8)
+    assert frame_at(1.0).mean() < .5 < frame_at(2.6).mean()          # black before the kill, the GIF after it
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_path / "out.mp4"), "-ac", "1", "-f", "s16le", "-"],
+                         capture_output=True).stdout
+    audio = np.abs(np.frombuffer(pcm, "<i2").astype(float))
+    assert audio[:int(1.8 * 48000)].max() < 500 < audio[int(2.0 * 48000):int(2.4 * 48000)].max()
+
+
+def test_a_gif_that_plays_once_never_cuts_the_clip_short(tmp_path):
+    from clipstudio import popups, render
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=200x120:r=10:d=0.5",
+                    "-loop", "-1", str(tmp_path / "kill1.gif")], check=True)        # no loop flag: plays once
+    (tmp_path / "kill2.png").write_bytes((tmp_path / "kill1.gif").read_bytes())
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=200x120:d=0.1", "-frames:v", "1",
+                    str(tmp_path / "kill2.png")], check=True)
+    video = tmp_path / "rec.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=6",
+                    "-c:v", "libx264", "-preset", "ultrafast", str(video)], check=True)
+    clip = {"id": 1, "start": 0.0, "end": 6.0, "peak": 2.0, "title": "pop", "words": [], "layout": "blur", "tags": [],
+            "events": [{"kind": "kill", "t": 1.0}, {"kind": "kill", "t": 2.0}], "edit": {"tally": False}}
+    out = tmp_path / "out.mp4"
+    cmd = render.build_command(str(video), clip, (640, 360), str(out), encoder=("libx264", []), audio=False,
+                               out=(360, 640), stickers=popups.stickers(clip, str(tmp_path)))
+    subprocess.run(cmd, check=True, capture_output=True)
+    info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", str(out)],
+                                     capture_output=True).stdout)
+    assert float(info["format"]["duration"]) == pytest.approx(6.0, abs=.2)

@@ -13,6 +13,8 @@ from clipstudio.obs import RecordingTracker, auth_string
 from clipstudio.roman import to_roman
 from clipstudio.worker import parse_facecam
 
+CLASSIC = captions.style_of({"caption_style": {"preset": "classic"}})
+
 
 @pytest.fixture
 def library(tmp_path):
@@ -130,7 +132,7 @@ def test_old_chat_is_purged(library):
 
 def test_captions_highlight_each_word_and_use_clip_time():
     words = [{"w": "bhai", "s": 10.0, "e": 10.4}, {"w": "kya", "s": 10.5, "e": 10.8}, {"w": "{bad}", "s": 11.0, "e": 11.4}]
-    text = captions.build_ass(words, 10.0, 20.0)
+    text = captions.build_ass(words, 10.0, 20.0, CLASSIC)
     lines = [x for x in text.splitlines() if x.startswith("Dialogue")]
     assert len(lines) == 3
     assert lines[0].startswith("Dialogue: 0,0:00:00.00,0:00:00.50")
@@ -165,12 +167,15 @@ def test_export_names_are_safe():
 
 
 def test_stack_layout_uses_the_facecam_rectangle():
-    graph = render.layout_filter("auto", (1920, 1080), (1500, 700, 400, 300))
+    graph = render.layout_filter("stack", (1920, 1080), (1500, 700, 400, 300))
     assert "crop=400:300:1500:700" in graph and "vstack" in graph and graph.endswith("[v]")
+    framed = render.layout_filter("auto", (1920, 1080), (1500, 700, 400, 300))      # Auto with a webcam is Framed
+    assert "crop=400:300:1500:700" in framed and "[game][cam]overlay" in framed
     assert "gblur" in render.layout_filter("auto", (1920, 1080))
 
 
-@pytest.mark.parametrize("layout,cam", [("stack", (0, 0, 300, 200)), ("blur", None), ("crop", None)])
+@pytest.mark.parametrize("layout,cam", [("stack", (0, 0, 300, 200)), ("blur", None), ("crop", None),
+                                        ("float", (0, 0, 300, 200)), ("auto", (0, 0, 300, 200))])
 def test_layouts_use_only_filters_the_released_ffmpeg_has(layout, cam):
     graph = render.layout_filter(layout, (1920, 1080), cam)
     names = set(re.findall(r"(?:^|[,;\]])([a-z]+)(?==|,|\[)", graph))
@@ -243,7 +248,8 @@ def test_facecam_parsing():
 
 def test_transcript_edit_keeps_timings():
     words = [{"w": "helo", "s": 1.0, "e": 1.5}, {"w": "wrld", "s": 2.0, "e": 2.5}]
-    assert captions.apply_text(words, "hello world") == [{"w": "hello", "s": 1.0, "e": 1.5}, {"w": "world", "s": 2.0, "e": 2.5}]
+    assert captions.apply_text(words, "hello world") == [{"w": "hello", "s": 1.0, "e": 1.5, "h": "helo"},
+                                                         {"w": "world", "s": 2.0, "e": 2.5, "h": "wrld"}]
     spread = captions.apply_text(words, "one two three")
     assert len(spread) == 3 and spread[0]["s"] == 1.0 and spread[-1]["e"] == 2.5
     assert captions.apply_text(words, "   ") == []
@@ -438,5 +444,101 @@ def test_a_vertical_recording_is_used_whole_even_with_a_webcam_marked():
     """A vertical stream already has its webcam on top; stacking it again would show the face twice."""
     cam = (0, 0, 1080, 600)
     assert "vstack" not in render.layout_filter("auto", (1080, 1920), cam)
-    assert "vstack" in render.layout_filter("auto", (1920, 1080), (1500, 0, 420, 240))
+    assert "[game][cam]overlay" in render.layout_filter("auto", (1920, 1080), (1500, 0, 420, 240))
     assert render.enlargement("auto", (1080, 1920), facecam=cam) == 1.0
+
+
+def test_shorts_captions_are_the_default_and_break_on_time():
+    style = captions.style_of({})
+    assert style["preset"] == "shorts" and style["upper"] and style["words"] == 3
+    slow = [{"w": "a%d" % i, "s": i * 0.8, "e": i * 0.8 + 0.5} for i in range(3)]
+    assert [len(x) for x in captions.group_words(slow, 3, max_span=1.4)] == [2, 1]
+    assert [len(x) for x in captions.group_words(slow, 3)] == [3]
+    ass = captions.build_ass([{"w": "no", "s": 0.0, "e": 0.3}, {"w": "way", "s": 0.3, "e": 0.6}], 0.0, 2.0, style)
+    assert "NO WAY" in ass and "Style: Cap,Arial,100," in ass
+
+
+def test_caption_places_and_the_middle_sits_between_webcam_and_game():
+    style = captions.style_of({})
+    assert style["place"] == "middle"
+    stacked = captions.caption_y(style, stacked=True)
+    bottom_of_text, top_of_text = 1920 - stacked, 1920 - stacked - style["size"] * 1.2
+    assert top_of_text < captions.SEAM < bottom_of_text            # the line crosses the webcam / game seam
+    assert captions.caption_y(style) == int(960 - style["size"] * .6)
+    assert captions.caption_y({**style, "place": "bottom"}) < captions.caption_y(style) < \
+        captions.caption_y({**style, "place": "top"})
+    assert captions.caption_y({**style, "place": "custom", "y": 777}) == 777
+    assert captions.style_of({"caption_style": {"y": 900}})["place"] == "custom"     # older saved heights stay put
+    assert captions.tally_y(style, stacked=True) > 1920 - stacked           # the kill counter moves under the caption
+    ass = captions.build_ass([{"w": "hi", "s": 0, "e": .3}], 0, 1, style, stacked=True)
+    assert ",2,70,70,%d,1" % stacked in ass
+
+
+def test_the_webcam_is_found_around_the_face_that_stays_put():
+    import numpy as np
+    from clipstudio import facefind
+    rng = np.random.default_rng(1)
+    frames = rng.integers(0, 255, (12, 540, 960), dtype=np.uint8)        # a busy, changing game
+    frames[:, 300:480, 20:260] = 90                                      # the webcam, with a bright border
+    frames[:, 300:302, 20:260] = frames[:, 478:480, 20:260] = 250
+    frames[:, 300:480, 20:22] = frames[:, 300:480, 258:260] = 250
+    edges = facefind.steady_edges(frames)
+    box = facefind.webcam_box(edges, (120, 350, 40, 40), frames.shape[1:])
+    assert all(abs(a - b) <= 8 for a, b in zip(box, (20, 300, 240, 180)))     # on the border, a few pixels in
+    hits = [(i, 120 + i % 2, 350, 40, 40) for i in range(6)] + [(3, 700, 100, 50, 50)]
+    assert facefind.streamer_face(hits, frames.shape[1:]) == (120, 350, 40, 40)
+    assert facefind.streamer_face(hits[:2], frames.shape[1:]) is None    # two sightings are not a streamer
+
+
+def test_the_webcam_spots_follow_a_moved_webcam_and_skip_a_picture_shown_for_a_while():
+    from clipstudio import facefind
+    main = [(i, 200, 580, 70, 70) for i in range(4, 30)]
+    moved = [(i, 205, 510, 72, 72) for i in range(32, 40)]
+    picture = [(i, 1590, 170, 75, 75) for i in range(10, 16)]      # a face on screen for a few minutes, far away
+    in_game = [(i, 900, 500, 140, 140) for i in (5, 6)]               # same frames as the webcam: another face
+    spots = facefind.streamer_spots(main + moved + picture + in_game)
+    assert [len(s["frames"]) for s in spots] == [26, 8]
+    assert facefind.median_face(spots[1])[:2] == (205, 510)
+
+
+def test_the_webcam_is_the_still_patch_around_the_face():
+    import numpy as np
+    from clipstudio import facefind
+    rng = np.random.default_rng(3)
+    frames = rng.integers(0, 255, (10, 1080, 1920), dtype=np.uint8)    # the game: never the same twice
+    frames[:, 480:740, 0:384] = rng.integers(40, 60, (480 - 220, 384), dtype=np.uint8)   # the webcam's still room
+    box = facefind.still_box(frames, (200, 580, 70, 70), (1080, 1920))
+    assert box and all(abs(a - b) <= 12 for a, b in zip(box, (0, 480, 384, 260)))
+
+
+def test_each_clip_gets_the_webcam_box_from_its_moment(tmp_path, monkeypatch):
+    from clipstudio import facefind
+    monkeypatch.setenv("CLIPSTUDIO_DATA", str(tmp_path))
+    facefind.save_timeline(7, (0, 480, 384, 260), [(100.0, (12, 409, 384, 260)), (5000.0, (0, 480, 384, 260))])
+    assert facefind.box_at(7, (0, 480, 384, 260), 300.0) == (12, 409, 384, 260)
+    assert facefind.box_at(7, (0, 480, 384, 260), 4000.0) == (0, 480, 384, 260)
+    assert facefind.box_at(7, (4, 462, 404, 296), 300.0) == (4, 462, 404, 296)    # a box drawn by hand wins
+    facefind.clear_timeline(7)
+    assert facefind.box_at(7, (0, 480, 384, 260), 300.0) == (0, 480, 384, 260)
+
+
+def test_shorts_moments_see_the_picture_not_just_loudness():
+    """Loud over an idle picture is pushed down; loud with a busy picture (a fight) counts fully; movement alone adds
+    only a little. Without the picture nothing changes."""
+    n = 1800
+    loud = np.full(n, -30.0)
+    loud[600:604] = -6.0                                   # very loud, but the picture is idle (a lobby, a menu)
+    loud[1200:1204] = -6.0                                 # just as loud, in a fight on screen
+    motion = np.full(n, 12.0)
+    newness = np.full(n, 10.0)
+    motion[580:640], newness[580:640] = 1.0, 2.0
+    motion[1190:1215] = 45.0
+    motion[900:915] = 45.0                                 # a quiet stretch with lots of movement (a walk, a run)
+    picture = {"motion": motion, "newness": newness}
+    blind = detect.score_moments(loud, [], [], n)
+    seeing = detect.score_moments(loud, [], [], n, picture=picture)
+    assert abs(blind["curve"][602] - blind["curve"][1202]) < .5          # by sound alone the two are the same
+    assert seeing["curve"][602] < .5 * seeing["curve"][1202]             # seeing them, the idle one drops
+    assert seeing["curve"][907] < seeing["curve"][1202]                  # movement alone does not beat a loud fight
+    picks = detect.pick_moments(seeing, n, limit=1)
+    assert 1195 <= picks[0]["peak"] <= 1210 and "Lots happening on screen" in picks[0]["reasons"]

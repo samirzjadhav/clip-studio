@@ -119,6 +119,7 @@ class Jobs(QObject):
     progress = Signal(str, float, str)      # stage, 0..1, note
     finished = Signal(str, int, dict)       # job, target, final message
     idle = Signal()
+    side_progress = Signal(str, int, float, str)    # job, target, 0..1, note of a job running alongside the queue
 
     def __init__(self, db_path=None):
         super().__init__()
@@ -131,6 +132,58 @@ class Jobs(QObject):
         self.cancelled = False
         self.paused = False
         self.group = ProcessGroup()
+        self.side = {}                  # (job, target): QProcess running alongside the queue
+        self.side_group = ProcessGroup()    # its own group: stopping a queued job never stops these
+
+    def add_side(self, job, target):
+        """A job that runs beside the queue, never waiting for it: downloading a 1440p copy uses the network, not the
+        PC, so analysis goes on meanwhile. One per (job, target)."""
+        if (job, target) in self.side:
+            return
+        proc = QProcess(self)
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("PYTHONIOENCODING", "utf-8")
+        if self.db_path:
+            env.insert("CLIPSTUDIO_DB", self.db_path)
+        proc.setProcessEnvironment(env)
+        state = {"buffer": b"", "final": {}}
+
+        def read():
+            state["buffer"] += bytes(proc.readAllStandardOutput())
+            *lines, state["buffer"] = state["buffer"].split(b"\n")
+            for line in lines:
+                try:
+                    message = json.loads(line.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                if "stage" in message:
+                    self.side_progress.emit(job, target, float(message.get("value", 0)), message.get("note", ""))
+                else:
+                    state["final"] = message
+
+        def done(*_):
+            if self.side.get((job, target)) is not proc:
+                return
+            read()
+            del self.side[(job, target)]
+            proc.deleteLater()
+            self.finished.emit(job, target, state["final"] or {"error": "The download stopped unexpectedly."})
+        proc.readyReadStandardOutput.connect(read)
+        proc.finished.connect(done)
+        proc.errorOccurred.connect(lambda error: done() if error == QProcess.ProcessError.FailedToStart else None)
+        proc.started.connect(lambda: self.side_group.add(proc.processId()))
+        self.side[(job, target)] = proc
+        program, args = worker_command(job, target)
+        proc.start(program, args)
+
+    def stop_side(self, target=None):
+        """Stops the side jobs of one stream (all of them when target is None), to be picked up again later."""
+        for (job, t), proc in list(self.side.items()):
+            if target is None or t == target:
+                del self.side[(job, t)]
+                proc.kill()
+                proc.waitForFinished(3000)
+                proc.deleteLater()
 
     def add(self, job, target):
         if (job, target) == self.current or (job, target) in self.queue:
@@ -153,6 +206,8 @@ class Jobs(QObject):
         """A stream is being removed: its waiting jobs go, and one already running on it is stopped."""
         mine = lambda job, target: (target == sid and job != "export") or (job == "export" and target in clip_ids)
         self.queue = deque(entry for entry in self.queue if not mine(*entry))
+        if sid is not None:
+            self.stop_side(sid)
         if self.current and mine(*self.current) and self.proc:
             self._kill()
             self.proc.waitForFinished(3000)
@@ -185,6 +240,7 @@ class Jobs(QObject):
     def stop(self):
         """The app is closing: the running job is stopped for good, never picked up again later."""
         self.queue.clear()
+        self.stop_side()
         if self.proc:
             self._kill()
             self.proc.waitForFinished(3000)
@@ -225,6 +281,8 @@ class Jobs(QObject):
                 continue            # libraries may print their own lines
             if "stage" in message:
                 self.progress.emit(message["stage"], float(message.get("value", 0)), message.get("note", ""))
+            elif "start" in message:
+                self.add_side(message["start"], self.current[1])    # e.g. the 1440p copy, while this job analyzes
             else:
                 self.final = message
 

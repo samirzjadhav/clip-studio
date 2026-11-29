@@ -7,7 +7,9 @@ import tempfile
 
 from . import edit as clip_edit
 from . import effects
+from .captions import cam_band, float_rect, game_scaled, zoom_box
 from . import games
+from . import popups as popup_fx
 from . import upscale
 from .captions import build_ass, style_of
 from .media import HIDE, input_args
@@ -22,7 +24,11 @@ ENCODERS = [
 ]
 FILTERS = ("split", "crop", "scale", "vstack", "setsar", "overlay", "gblur", "colorchannelmixer", "subtitles",
            "trim", "setpts", "concat", "asplit", "atrim", "asetpts", "afade", "volume", "loudnorm", "aresample",
-           "highpass", "lowpass", "dynaudnorm", "showinfo", "atadenoise", "cas")
+           "highpass", "lowpass", "dynaudnorm", "showinfo", "atadenoise", "cas", "format", "fade", "adelay",
+           "amix", "aformat", "select",       # select: screen.py reads 2 frames a second
+           "fps", "noise", "hue",             # fps, noise, hue: the long video (longform.py)
+           "scdet",                           # scdet: scene changes for the event track (editor/signals.py)
+           "atempo")                          # atempo: sped-up (COMPRESS) stretches of the long video
 _chosen = None
 
 
@@ -69,19 +75,41 @@ def stacking_cam(facecam, size):
     return facecam
 
 
+UNDER_FRAME = 50        # a Middle caption sits this far under a framed webcam, on the game
+
+
+def seam(layout, facecam, size, cam_size=0.0, place="top", look=None):
+    """Where the webcam meets the game on a 1920-high frame for this resolved layout (captions.seam_of), or False
+    when nothing is stacked. Negative when the webcam is at the bottom. For a framed (floating) webcam it is just
+    under the frame, so a Middle caption, the pop-ups and the kill counter sit below it. look: edit.settings."""
+    cam = stacking_cam(facecam, size)
+    if layout == "float" and cam:
+        e = {**clip_edit.DEFAULTS, **clip_edit.FRAMED, **(look or {})}
+        _, top, _, height = float_rect(cam, (1080, 1920), e["float_size"], e["cam_x"], e["cam_y"],
+                                       e["cam_shape"] == "circle", e["cam_zoom"], size)
+        return top + height + UNDER_FRAME
+    if layout != "stack" or not cam:
+        return False
+    band = cam_band(cam, size=cam_size)
+    return -(1920 - band) if place == "bottom" else band
+
+
 def resolve(layout, facecam):
     if layout == "auto":
-        return "stack" if facecam else "blur"
-    return "blur" if layout == "stack" and not facecam else layout
+        return "float" if facecam else "blur"           # Auto with a webcam is the Framed look
+    return "blur" if layout in ("stack", "float") and not facecam else layout
 
 
-def enlargement(layout, size, out=(1080, 1920), facecam=None):
+def enlargement(layout, size, out=(1080, 1920), facecam=None, cam_size=0.0, game_zoom=0.0):
     """How many times bigger the game picture gets on the phone screen."""
     width, height = size
     out_w, out_h = out
     layout = resolve(layout, stacking_cam(facecam, size))
     if layout == "stack":
-        return (out_h - even(out_h * 680 / 1920)) / height
+        area = (out_w, out_h - cam_band(stacking_cam(facecam, size), out, cam_size))
+        return game_scaled(size, area, game_zoom)[0] / width
+    if layout == "float":
+        return game_scaled(size, out, game_zoom)[0] / width
     if layout == "crop":
         return out_h / height
     return out_w / width
@@ -103,7 +131,35 @@ def punch(src, w, h, zoom, windows, name):
         "[%s3]" % name
 
 
-def layout_filter(layout, size, facecam=None, src="[0:v]", pan=0.0, out=(1080, 1920), enhance="off", zooms=None):
+def game_fit(size, area, game_zoom, pan, out_w, pan_y=0.0):
+    """The game scaled for an area under or behind the webcam, from the pad before it to [game]. pan and pan_y
+    (-1 to 1) pick the part that shows across and up or down."""
+    aw, ah = area
+    gw, gh = game_scaled(size, area, game_zoom)
+    down = (min(max(pan_y, -1.0), 1.0) + 1) / 2
+    if gh >= ah:            # the game fills its space; the part that shows slides with the game's position
+        return "scale=%d:%d:flags=lanczos,crop=%d:%d:(iw-%d)*%.3f:(ih-%d)*%.3f[game];" % (
+            gw, gh, aw, ah, aw, (pan + 1) / 2, ah, down)
+    # the game's whole width or near it, a soft copy of it filling above and below
+    return ("split=2[g1][g2];[g1]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,gblur=sigma=%d,"
+            "colorchannelmixer=rr=0.8:gg=0.8:bb=0.8[gbg];[g2]scale=%d:%d:flags=lanczos,"
+            "crop=%d:%d:(iw-%d)*%.3f:0[gfg];[gbg][gfg]overlay=0:(H-h)*%.3f[game];") % (
+        aw, ah, aw, ah, round(24 * out_w / 1080), gw, gh, aw, gh, aw, (pan + 1) / 2, down)
+
+
+def cam_frame(width, height, out_w):
+    """A framed webcam's thin white border, from the webcam picture ending in [cam].
+
+    A copy of the picture faded fully to white is the frame, and the picture, a border smaller, is laid over its
+    middle. Every filter used here is in FILTERS, which the release check finds in the shipped LGPL FFmpeg."""
+    border = max(round(5 * out_w / 1080), 2)
+    return (",split=2[cw][ci];[cw]fade=t=out:st=0:d=0.001:color=white[cbg];[ci]scale=%d:%d:flags=lanczos[cin];"
+            "[cbg][cin]overlay=%d:%d[cam];") % (width - 2 * border, height - 2 * border, border, border)
+
+
+def layout_filter(layout, size, facecam=None, src="[0:v]", pan=0.0, out=(1080, 1920), enhance="off", zooms=None,
+                  cam_size=0.0, cam_zoom=1.0, game_zoom=0.0, place="top", shape="box", float_size=.45, cam_x=.27,
+                  cam_y=.16, cam_px=0.0, cam_py=0.0, game_py=0.0):
     """Builds the video graph. Output pad is [v]. facecam is (x, y, w, h) in source pixels.
 
     enhance "auto" cleans compression noise off a low-quality source before enlarging it, and sharpens whenever the
@@ -112,6 +168,12 @@ def layout_filter(layout, size, facecam=None, src="[0:v]", pan=0.0, out=(1080, 1
 
     zooms is {"game": [(a, b), ...], "cam": [...]} in output seconds, from effects.output_windows. The game zooms
     around the centre of the source frame, the webcam around the centre of its own box.
+
+    cam_size, cam_zoom and game_zoom are the streamer's Webcam size, Webcam zoom and Game zoom
+    (captions.cam_band, captions.zoom_box, captions.game_scaled). place puts the stacked webcam on "top" or at the
+    "bottom". layout "float" lays the webcam over the full-screen game at float_size of the width, its middle at
+    (cam_x, cam_y), framed in white (captions.float_rect). cam_px and cam_py move what the webcam shows,
+    game_py moves the game up or down (pan moves it across).
     """
     out_w, out_h = out
     facecam = stacking_cam(facecam, size)
@@ -120,18 +182,34 @@ def layout_filter(layout, size, facecam=None, src="[0:v]", pan=0.0, out=(1080, 1
     head = ""
     if enhance == "auto" and min(size) < LOW_SOURCE:
         head, src = src + "atadenoise[clean];", "[clean]"
-    tail = ",cas=strength=0.6" if enhance == "auto" and enlargement(layout, size, out, facecam) >= SHARPEN_FROM else ""
+    tail = ",cas=strength=0.6" if enhance == "auto" and \
+        enlargement(layout, size, out, facecam, cam_size, game_zoom) >= SHARPEN_FROM else ""
     if layout == "stack":
-        x, y, w, h = facecam
-        cam_h = even(out_h * 680 / 1920)
+        cam_h = cam_band(facecam, out, cam_size)
+        x, y, w, h = zoom_box(facecam, cam_zoom, size, cam_px, cam_py)
         game_h = out_h - cam_h
-        cam_zoom, cam = punch("[craw]", w, h, effects.ZOOM["cam"], zooms.get("cam"), "zc")
-        game_zoom, game = punch("[b]", size[0], size[1], effects.ZOOM["game"], zooms.get("game"), "zg")
-        return head + (src + "split=2[a][b];[a]crop=%d:%d:%d:%d[craw];" % (w, h, x, y) + cam_zoom + game_zoom +
-                       cam + "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d[cam];"
-                       % (out_w, cam_h, out_w, cam_h) +
-                       game + "scale=-2:%d:flags=lanczos,crop=%d:%d[game];" % (game_h, out_w, game_h) +
-                       "[cam][game]vstack=inputs=2,setsar=1%s[v]" % tail)
+        fit = game_fit(size, (out_w, game_h), game_zoom, pan, out_w, game_py)
+        cam_punch, cam = punch("[craw]", w, h, effects.ZOOM["cam"], zooms.get("cam"), "zc")
+        game_punch, game = punch("[b]", size[0], size[1], effects.ZOOM["game"], zooms.get("game"), "zg")
+        return head + (src + "split=2[a][b];[a]crop=%d:%d:%d:%d[craw];" % (w, h, x, y) + cam_punch + game_punch +
+                       cam + "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
+                       "crop=%d:%d:(iw-ow)*%.3f:(ih-oh)*%.3f[cam];"
+                       % (out_w, cam_h, out_w, cam_h, (cam_px + 1) / 2, (cam_py + 1) / 2) +
+                       game + fit +
+                       ("[game][cam]" if place == "bottom" else "[cam][game]") +
+                       "vstack=inputs=2,setsar=1%s[v]" % tail)
+    if layout == "float":
+        circle = False          # the round webcam was taken out; a saved "circle" shows as the framed box
+        left, top, cw, ch = float_rect(facecam, out, float_size, cam_x, cam_y, circle, cam_zoom, size)
+        x, y, w, h = zoom_box(facecam, cam_zoom, size, cam_px, cam_py)
+        cam_punch, cam = punch("[craw]", w, h, effects.ZOOM["cam"], zooms.get("cam"), "zc")
+        game_punch, game = punch("[b]", size[0], size[1], effects.ZOOM["game"], zooms.get("game"), "zg")
+        return head + (src + "split=2[a][b];[a]crop=%d:%d:%d:%d[craw];" % (w, h, x, y) + cam_punch + game_punch +
+                       cam + "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
+                       "crop=%d:%d:(iw-ow)*%.3f:(ih-oh)*%.3f%s"
+                       % (cw, ch, cw, ch, (cam_px + 1) / 2, (cam_py + 1) / 2, cam_frame(cw, ch, out_w)) +
+                       game + game_fit(size, out, game_zoom, pan, out_w, game_py) +
+                       "[game][cam]overlay=%d:%d,setsar=1%s[v]" % (left, top, tail))
     zoomed, src = punch(src, size[0], size[1], effects.ZOOM["game"], zooms.get("game"), "zg")
     head += zoomed
     if layout == "crop":
@@ -143,6 +221,54 @@ def layout_filter(layout, size, facecam=None, src="[0:v]", pan=0.0, out=(1080, 1
                    "[b]scale=%d:-2:flags=lanczos[fg];"
                    "[bg][fg]overlay=0:(H-h)/2,setsar=1%s[v]") % (
         out_w, out_h, out_w, out_h, round(24 * out_w / 1080), out_w, tail)
+
+
+def popup_scale(at):
+    """popups.scale_at as an FFmpeg expression of the frame time t, for a sticker that appears at `at` seconds."""
+    u = "(t-%.3f)" % at
+    return ("if(lt({u},{pop}),0.3+{rise}*{u},if(lt({u},{settle}),1.2-{fall}*({u}-{pop}),1+0.03*sin(12*({u}-{settle}))))"
+            .format(u=u, pop=popup_fx.POP, settle=popup_fx.SETTLE, rise=(1.2 - .3) / popup_fx.POP,
+                    fall=.2 / (popup_fx.SETTLE - popup_fx.POP)))
+
+
+def popup_graph(stickers, first_input, out, stacked):
+    """Lays each sticker over the picture ending in [v]. Returns (graph text that replaces the final [v], inputs)."""
+    if not stickers:
+        return "[v]", []
+    k = out[0] / 1080
+    cx, cy = (v * k for v in popup_fx.position(stacked))
+    size = popup_fx.SIZE * k
+    inputs, text, pad = [], "[pv0];", "[pv0]"
+    for i, (at, end, kind, path) in enumerate(stickers):
+        idx = first_input + i
+        # A GIF plays its own animation from the moment of the kill, looping if it is shorter than the pop-up; a
+        # still picture is held. -itsoffset starts the input at that moment and -t ends it with the pop-up, so a
+        # sticker never runs on, and eof_action=pass lets the clip carry on after it.
+        loop = ["-ignore_loop", "0"] if path.lower().endswith(".gif") else ["-loop", "1"]
+        inputs += [*loop, "-t", "%.3f" % (end - at + .1), "-itsoffset", "%.3f" % at, "-i", path]
+        width = "max(2,%.1f*%s)" % (size, popup_scale(at))
+        text += ("[%d:v]format=rgba,scale=w='%s':h=-1:eval=frame,"
+                 "fade=t=in:st=%.3f:d=%.2f:alpha=1,fade=t=out:st=%.3f:d=%.2f:alpha=1[ps%d];"
+                 "%s[ps%d]overlay=x='%.1f-w/2':y='%.1f-h/2':eval=frame:eof_action=pass:enable='between(t,%.3f,%.3f)'%s;"
+                 % (idx, width, at, popup_fx.FADE_IN, max(end - popup_fx.FADE_OUT, at), popup_fx.FADE_OUT, i,
+                    pad, i, cx, cy, at, end, "[v]" if i == len(stickers) - 1 else "[pv%d]" % (i + 1)))
+        pad = "[pv%d]" % (i + 1)
+    return text[:-1], inputs
+
+
+def sound_graph(sounds, first_input):
+    """Mixes each sound in at its moment over the finished audio [am]. Returns (graph ending in [a], inputs)."""
+    inputs, text, labels = [], "", []
+    for i, (at, kind, path) in enumerate(sounds):
+        idx = first_input + i
+        inputs += ["-i", path]
+        ms = int(round(at * 1000))
+        text += ("[%d:a]aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,adelay=%d:all=1,"
+                 "volume=%.2f[px%d];" % (idx, ms, popup_fx.VOLUME, i))
+        labels.append("[px%d]" % i)
+    text += "[am]%samix=inputs=%d:duration=first:dropout_transition=0:normalize=0[a]" % ("".join(labels),
+                                                                                         len(labels) + 1)
+    return text, inputs
 
 
 def frame_rate(choice, source_fps):
@@ -220,25 +346,40 @@ def measure_loudness(source, clip, track=0):
 
 
 def build_command(source, clip, size, out_path, ass_path=None, facecam=None, encoder=None, track=0, audio=True,
-                  measured=None, out=(1080, 1920), fps=30, enhance="off"):
+                  measured=None, out=(1080, 1920), fps=30, enhance="off", stickers=(), sounds=()):
+    """stickers: [(start, end, kind)] and sounds: [(start, kind)] in finished-clip seconds, from popups."""
     joined, pad = join_parts(clip, "v")
     e = clip_edit.settings(clip)
     layout = clip.get("layout", "auto")
-    zooms = effects.output_windows(clip, resolve(layout, stacking_cam(facecam, size)))
-    graph = joined + layout_filter(layout, size, facecam, pad, e["pan"], out, enhance, zooms)
+    resolved = resolve(layout, stacking_cam(facecam, size))
+    zooms = effects.output_windows(clip, resolved)
+    graph = joined + layout_filter(layout, size, facecam, pad, e["pan"], out, enhance, zooms, e["cam_size"],
+                                   e["cam_zoom"], e["game_zoom"], e["cam_place"], e["cam_shape"], e["float_size"],
+                                   e["cam_x"], e["cam_y"], e["cam_px"], e["cam_py"], e["game_py"])
+    extra = []
+    if stickers:
+        laid, extra = popup_graph(list(stickers), 1, out, seam(resolved, facecam, size, e["cam_size"],
+                                                               e["cam_place"], e))
+        graph = graph[:-3] + laid
     if ass_path:
         graph = graph[:-3] + ",subtitles='%s'[v]" % filter_path(ass_path)
     maps = ["-map", "[v]"]
     if audio:
         joined, pad = join_parts(clip, "a", track)
-        graph += ";" + joined + pad + audio_filters(clip, measured) + "[a]"
+        if sounds:
+            mixed, more = sound_graph(list(sounds), 1 + len(stickers))
+            graph += (";" + joined + pad + audio_filters(clip, measured) +
+                      ",aformat=sample_rates=48000:channel_layouts=stereo[am];" + mixed)
+            extra += more
+        else:
+            graph += ";" + joined + pad + audio_filters(clip, measured) + "[a]"
         maps += ["-map", "[a]"]
     name, args = encoder or pick_encoder()
     if name == "libopenh264":         # the only encoder with a fixed bitrate, so it grows with size and frame rate
         args = ["-b:v", "%dk" % (8000 * out[0] * out[1] / (1080 * 1920) * (1.5 if fps > 30 else 1))]
     return [tool("ffmpeg"), "-v", "error", "-y", "-progress", "pipe:1", "-nostats",
             "-ss", "%.3f" % clip["start"], "-t", "%.3f" % (clip["end"] - clip["start"]), *input_args(source),
-            "-filter_complex", graph, *maps,
+            *extra, "-filter_complex", graph, *maps,
             "-c:v", name, *args, "-pix_fmt", "yuv420p", "-r", "%g" % fps,
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_path]
 
@@ -260,7 +401,8 @@ def export_clip(source, clip, size, folder, facecam=None, on_progress=None, audi
         share = 0.0                     # the part of the progress bar the AI upscaler uses
         if enhance == "ai":
             enhance = "auto"            # the fast filters still tidy up whatever the AI leaves
-            scale = upscale.scale_for(size, enlargement(clip.get("layout", "auto"), size, out, facecam))
+            scale = upscale.scale_for(size, enlargement(clip.get("layout", "auto"), size, out, facecam,
+                                                        e["cam_size"], e["game_zoom"]))
             if scale:
                 share = 0.8
                 upscale.install(lambda v: report(0.0, "Getting the AI upscaler (one time, 45 MB) %d%%" % (v * 100)))
@@ -274,11 +416,14 @@ def export_clip(source, clip, size, folder, facecam=None, on_progress=None, audi
         marks = effects.tally(clip, games.key_of(game))
         if clip.get("words") or e["hook"].strip() or marks:
             ass = os.path.join(tmp, "captions.ass")
+            stacked = seam(resolve(clip.get("layout", "auto"), stacking_cam(facecam, size)), facecam, size,
+                           e["cam_size"], e["cam_place"], e)
             with open(ass, "w", encoding="utf-8") as f:
                 f.write(build_ass(clip_edit.retime_words(clip), 0.0, length,
-                                  style_of(clip.get("edit"), caption_default), hook=e["hook"], tally=marks))
+                                  style_of(clip.get("edit"), caption_default), hook=e["hook"], tally=marks,
+                                  stacked=stacked))
         cmd = build_command(source, clip, size, partial, ass, facecam, audio=audio, measured=measured, out=out,
-                            fps=fps, enhance=enhance)
+                            fps=fps, enhance=enhance, stickers=popup_fx.stickers(clip), sounds=popup_fx.sounds(clip))
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
                                 creationflags=HIDE)
         for line in proc.stdout:

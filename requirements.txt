@@ -4,3 +4,6 @@ faster-whisper==1.2.1
 websockets==17.1
 pytchat==0.5.5
 yt-dlp[default]==2026.10.26
+opencv-python-headless==4.12.0.88
+# Studio caption quality: takes the game sound out before speech recognition (pulls in PyTorch, CPU build)
+demucs==4.1.0
